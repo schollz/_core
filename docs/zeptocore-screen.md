@@ -155,6 +155,22 @@ The waveform amplitude is now 1.5× taller: full-scale peaks span 168 pixels
 vertically, with the scope expanded between the existing header and footer.
 No spectrum metadata or sample-manager changes are required.
 
+Holding A, B, C or D replaces the bottom direction label with the current
+X/Y/Z knob assignments and values, left to right:
+
+| Held key | X | Y | Z |
+| --- | --- | --- | --- |
+| A | Volume % | LPF cutoff in Hz/kHz, or OFF | Stretch multiplier |
+| B | Sequence length, OFF or AUTO | Pitch multiplier | Tempo |
+| C | Sample number | Tunnel % | Quantization as a note fraction |
+| D | Jump % | Effects amount % | Rune number |
+
+Values come from current control state, including changes made through MIDI.
+Releasing the modifier restores direction/transport status. Multiple held
+modifiers follow the knob handler's A/B/C/D precedence. In mash mode, a single
+held effect overrides those assignments, so modifier hints are suppressed.
+Formatting runs once per frame on the foreground core, outside audio work.
+
 The final refresh measurement was **17.6 fps** over five seconds, compared
 with approximately 3–4 fps for the initial strip renderer. Per-frame drawing
 took approximately 15–17 ms, with a 56–57 ms total frame interval on the

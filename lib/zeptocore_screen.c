@@ -42,6 +42,8 @@ static unsigned active_first, active_last, playhead;
 static bool enabled, available;
 static uint32_t next_frame;
 static char title[40], footer[40], tempo[16], transport[24];
+static char knob_labels[3][SCREEN_KNOB_LABEL_BYTES];
+static bool controls_visible;
 static const char *notice = "WAVEFORM UNAVAILABLE";
 static void raster_line(unsigned y);
 volatile screen_status_t screen_status = {.cache_bank = 16};
@@ -173,7 +175,10 @@ static void raster_line(unsigned y) {
   text_row(y, 10, 7, title, false, 196);
   text_row(y, 10, 198, footer, false, 196);
   text_row(y, 310 - (int)strlen(tempo) * 8, 198, tempo, false, 196);
-  text_row(y, 10, 222, transport, true, 119);
+  if (controls_visible) {
+    for (unsigned knob = 0; knob < 3; ++knob)
+      text_row(y, 10 + knob * 102, 222, knob_labels[knob], true, 196);
+  } else text_row(y, 10, 222, transport, true, 119);
   // The JUCE scope uses only small corner brackets, not a surrounding box.
   if ((y >= 26 && y < 35) || (y >= 188 && y <= 196)) {
     pixel(8, 119); pixel(311, 119);
@@ -236,6 +241,7 @@ void screen_boot_message(const char *message) {
   if (!enabled) enabled = st7789_init();
   if (!enabled) { ++screen_status.transfers_failed; return; }
   available = tracking = false;
+  controls_visible = false;
   notice = message;
   snprintf(title, sizeof title, "ZEPTOCORE");
   footer[0] = tempo[0] = 0;
@@ -261,6 +267,7 @@ void screen_service(uint32_t now) {
     frame_at = now;
     screen_status.frame_interval_us = previous_frame_at ? now - previous_frame_at : 0;
     previous_frame_at = now;
+    controls_visible = screen_controls_read(knob_labels);
     tracking = (frame.flags & ZS_VALID) && !(frame.flags & (ZS_STOPPED | ZS_MUTED));
     for (unsigned i = 0; i < 16; ++i)
       if ((frame.effects & (1u << i)) && !(previous_effects & (1u << i)))

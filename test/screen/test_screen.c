@@ -47,6 +47,20 @@ bool st7789_submit_rows(unsigned first,unsigned count,const uint8_t *rows) {
   assert(first+count<=240);
   memcpy(image+first*ST7789_ROW_BYTES,rows,count*ST7789_ROW_BYTES);return true;
 }
+static screen_controls controls;
+bool screen_controls_read(char labels[3][SCREEN_KNOB_LABEL_BYTES]) {
+  return screen_controls_format(&controls, labels);
+}
+static void dump_image(const char *path) {
+  FILE *out=fopen(path,"wb");assert(out);fprintf(out,"P6\n320 240\n255\n");
+  for(unsigned n=0;n<sizeof image;n+=2) {
+    unsigned color=((unsigned)image[n]<<8)|image[n+1];
+    fputc(((color>>11)&31)*255/31,out);
+    fputc(((color>>5)&63)*255/63,out);
+    fputc((color&31)*255/31,out);
+  }
+  fclose(out);
+}
 static void setup(void) {
   screen_waveforms_cancel(); assert(!handles);
   bank=(SampleList){.num_samples=16,.valid_slots=65535,.sample=samples};
@@ -104,16 +118,41 @@ int main(int argc,char **argv) {
   for(unsigned n=0;n<30;++n) screen_service(screen_test_now+n*1000);
   assert(screen_status.frames==1 && available && boundary_count==2);
   assert(active_first==0 && active_last==144 && playhead==216);
-  if(argc>1) {
-    FILE *out=fopen(argv[1],"wb");assert(out);fprintf(out,"P6\n320 240\n255\n");
-    for(unsigned n=0;n<sizeof image;n+=2) {
-      unsigned color=((unsigned)image[n]<<8)|image[n+1];
-      fputc(((color>>11)&31)*255/31,out);
-      fputc(((color>>5)&63)*255/63,out);
-      fputc((color&31)*255/31,out);
+  if(argc>1) dump_image(argv[1]);
+  controls=(screen_controls){.volume_percent=50,.cutoff_hz=2000,.stretch_q8=512,
+      .sequence_length=16,.pitch_ratio_x100=100,.bpm=120,.sample=1,
+      .tunnel_permille=200,.quantization=48,.jump_percent=33,
+      .effects_percent=75,.rune=3};
+  const char *expected[4][3]={
+    {"VOL 50%","LPF 2.0kHz","STRETCH 2.0x"},
+    {"SEQ 16","PITCH 1.00x","TEMPO 120"},
+    {"SAMPLE 01","TUNNEL 20%","QUANT 1/16"},
+    {"JUMP 33%","EFFECTS 75%","RUNE 3"}};
+  for(unsigned key=1;key<=4;++key) {
+    controls.modifier=key;screen_service(300000+key*50000);
+    assert(controls_visible);
+    for(unsigned knob=0;knob<3;++knob) {
+      assert(strcmp(knob_labels[knob],expected[key-1][knob])==0);
+      assert(strlen(knob_labels[knob])<=16);
     }
-    fclose(out);
+    if(argc>1) {
+      char path[512];snprintf(path,sizeof path,"%s-knob-%c.ppm",argv[1],'a'+key-1);
+      dump_image(path);
+    }
   }
+  controls.modifier=0;screen_service(550000);assert(!controls_visible);
+  char labels[3][SCREEN_KNOB_LABEL_BYTES];
+  controls.modifier=1;controls.filter_bypass=true;
+  assert(screen_controls_format(&controls,labels) && !strcmp(labels[1],"LPF OFF"));
+  controls.filter_bypass=false;controls.cutoff_hz=82;
+  assert(screen_controls_format(&controls,labels) && !strcmp(labels[1],"LPF 82Hz"));
+  controls.modifier=2;controls.sequence_auto=true;
+  assert(screen_controls_format(&controls,labels) && !strcmp(labels[0],"SEQ AUTO"));
+  controls.sequence_auto=false;controls.sequence_length=0;
+  assert(screen_controls_format(&controls,labels) && !strcmp(labels[0],"SEQ OFF"));
+  controls.modifier=3;controls.quantization=144;
+  assert(screen_controls_format(&controls,labels) && !strcmp(labels[2],"QUANT 3/16"));
+  controls.modifier=0;
   generation=2; screen_service(600000); assert(!available);
   for(unsigned n=1;n<30;++n) screen_service(600000+n*1000);
   state.generation=2;state.flags=0;screen_publish(&state);
