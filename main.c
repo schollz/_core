@@ -744,6 +744,11 @@ bool __not_in_flash_func(repeating_timer_callback)(struct repeating_timer *t) {
 #endif
 
 int main() {
+#if defined(ZEPTOCORE_RP2354B)
+  // RP2354B runs at its rated clock; retain the SDK's 48 MHz USB clock.
+  set_sys_clock_khz(150000, true);
+  stdio_init_all();
+#else
   // Set PLL_USB 96MHz
   const uint32_t main_line = 96;
   pll_init(pll_usb, 1, main_line * 16 * MHZ, 4, 4);
@@ -776,15 +781,18 @@ int main() {
 #else
   set_sys_clock_khz(125000, true);
 #endif
+#endif
   ZD_CALL(zd_init(clock_get_hz(clk_sys), SAMPLES_PER_BUFFER));
   sleep_ms(75);
 
   // DCDC PSM control
   // 0: PFM mode (best efficiency)
   // 1: PWM mode (improved ripple)
+#if !defined(ZEPTOCORE_RP2354B)
   gpio_init(PIN_DCDC_PSM_CTRL);
   gpio_set_dir(PIN_DCDC_PSM_CTRL, GPIO_OUT);
   gpio_put(PIN_DCDC_PSM_CTRL, 1);  // PWM mode for less Audio noise
+#endif
 
 #ifdef INCLUDE_ZEPTOCORE
   i2c_init(i2c_default, 50 * 1000);
@@ -861,12 +869,15 @@ int main() {
   // before enabling the card detect interrupt:
   sd_init_driver();
 
-#ifdef INCLUDE_ZEPTOCORE
+#if defined(INCLUDE_ZEPTOCORE) && defined(INCLUDE_KNOBS)
   // initialize adcs
   adc_init();
-  adc_gpio_init(26);
-  adc_gpio_init(27);
-  adc_gpio_init(28);
+#ifndef ZEPTOCORE_ADC_BASE
+#define ZEPTOCORE_ADC_BASE 26
+#endif
+  adc_gpio_init(ZEPTOCORE_ADC_BASE);
+  adc_gpio_init(ZEPTOCORE_ADC_BASE + 1);
+  adc_gpio_init(ZEPTOCORE_ADC_BASE + 2);
 #endif
 
   // init timers
@@ -922,6 +933,7 @@ int main() {
   sel_sample_cur = 0;
 
   // printf("startup!\n");
+  ZS_CALL(screen_boot_message("READING SD CARD"));
   sdcard_startup();
   update_repeating_timer_to_bpm(sf->bpm_tempo);
 

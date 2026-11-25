@@ -71,6 +71,7 @@ ectocore-default/
 soxstatic/
 
 zeptocore.uf2
+zeptocore-screen.uf2
 pico-examples
 ectocore.uf2
 core/storage/*

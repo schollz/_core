@@ -14,7 +14,9 @@
 #include "hardware/i2c.h"
 #include "hardware/pio.h"
 #include "hardware/pll.h"
+#if PICO_RP2040
 #include "hardware/rtc.h"
+#endif
 #include "hardware/structs/clocks.h"
 #include "hardware/sync.h"
 #include "hardware/watchdog.h"
@@ -41,6 +43,7 @@ bool is_arcade_box = false;
 #include "clock_latency.h"
 #include "audio_restart.h"
 #include "visualizer_telemetry.h"
+#include "zeptocore_screen.h"
 #include "seek_timing_witness.h"
 #include "audio_media_owner.h"
 #include "audio_seek_map.h"
