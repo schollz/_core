@@ -144,6 +144,12 @@ int main(int argc,char **argv) {
          sw_crc32(framebuffer,ST7789_BUFFER_BYTES)==before_crc);
   dma_pending=false;screen_service(1900000);
   assert(screen_status.frames==before_frames+1 && playhead==72);
+  // Plain playhead: exactly two columns, with no diamond at its foot.
+  tracking=true;frame.effects=0;playhead=WAVE_COLUMNS/2;
+  memset(heights,0,sizeof heights);raster_line(WAVE_BOTTOM-7);
+  assert(scratch[WAVE_X+playhead]==255 && scratch[WAVE_X+playhead-1]==255);
+  assert(scratch[WAVE_X+playhead+1]==0 && scratch[WAVE_X+playhead+3]==0);
+  assert(screen_palette[0]==0 && screen_palette[255]==((24u<<11)|(33u<<5)|31u));
   screen_boot_message("INSERT SD CARD");
   puts("PASS: golden codec, all corruption/truncation bytes, sparse slots, IO failures, deadline/resume, cancellation, raster and generation checks");
   free(peaks); peaks=NULL;free(framebuffer);framebuffer=NULL;

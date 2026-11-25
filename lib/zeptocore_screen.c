@@ -222,21 +222,12 @@ static void raster_line(unsigned y) {
   if (tracking) {
     pixel(WAVE_X + playhead, 255);
     if (playhead) pixel(WAVE_X + playhead - 1, 255);
-    // Filled diamond at the foot of the source playhead.
-    int dy = (int)y - (WAVE_BOTTOM - 7);
-    if (dy >= -4 && dy <= 4) {
-      int half = 4 - abs(dy);
-      for (int dx = -half; dx <= half; ++dx)
-        if ((int)playhead + dx >= 0 && (int)playhead + dx < WAVE_COLUMNS)
-          pixel(WAVE_X + playhead + dx, 255);
-    }
   }
 }
 static void rgb_row(unsigned y, uint8_t *dest) {
   raster_line(y);
   for (unsigned x = 0; x < ST7789_WIDTH; ++x) {
-    unsigned level = scratch[x];
-    uint16_t color = ((level >> 3) << 11) | ((level >> 2) << 5) | (level >> 3);
+    uint16_t color = screen_palette[scratch[x]];
     dest[x * 2] = color >> 8; dest[x * 2 + 1] = color;
   }
 }

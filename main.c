@@ -747,6 +747,8 @@ int main() {
 #if defined(ZEPTOCORE_RP2354B)
   // RP2354B runs at its rated clock; retain the SDK's 48 MHz USB clock.
   set_sys_clock_khz(150000, true);
+  clock_configure(clk_peri, 0, CLOCKS_CLK_PERI_CTRL_AUXSRC_VALUE_CLK_SYS,
+                  150 * MHZ, 150 * MHZ);
   stdio_init_all();
 #else
   // Set PLL_USB 96MHz
