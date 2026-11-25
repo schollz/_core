@@ -10,6 +10,6 @@ with tempfile.TemporaryDirectory() as directory:
                     '-Wall', '-Wextra', '-Werror', '-fsanitize=address,undefined',
                     '-DZEPTOCORE_SCREEN=1', '-Itest/screen', '-Itest/bank_metadata', '-Ilib',
                     'test/screen/test_screen.c', '-o', exe], cwd=root, check=True)
-    out = root / 'artifacts/zeptocore-screen/raster.pbm'
+    out = root / 'artifacts/zeptocore-screen/raster.ppm'
     out.parent.mkdir(parents=True, exist_ok=True)
     subprocess.run([exe, str(out)], cwd=root, check=True)

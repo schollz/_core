@@ -1314,6 +1314,9 @@ static __attribute__((noinline)) void screen_audio_publish_playback(bool owns_me
       .flags = (valid ? ZS_VALID : 0) | (phase_forward ? ZS_FORWARD : 0) |
           ((playback_stopped || do_stop_playback) ? ZS_STOPPED : 0) |
           ((button_mute || trigger_button_mute) ? ZS_MUTED : 0)};
+    if (valid && sf)
+      for (unsigned i = 0; i < 16; ++i)
+        if (sf->fx_active[i]) snapshot.effects |= 1u << i;
     screen_publish(&snapshot);
 }
 #endif

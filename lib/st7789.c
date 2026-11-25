@@ -13,7 +13,9 @@ enum {
 static int tx_dma = -1;
 static bool sending;
 static uint32_t started;
-static uint8_t packet[8 * ST7789_WIDTH * 2];
+#ifndef SCREEN_SPI_HZ
+#define SCREEN_SPI_HZ 40000000u
+#endif
 
 static void output_pin(uint pin, bool level) {
     gpio_init(pin);
@@ -42,7 +44,7 @@ bool st7789_init(void) {
     output_pin(LCD_DC, 1);
     output_pin(LCD_RST, 1);
     output_pin(LCD_BL, 0);
-    spi_init(spi0, 8000000);
+    spi_init(spi0, SCREEN_SPI_HZ);
     spi_set_format(spi0, 8, SPI_CPOL_0, SPI_CPHA_0, SPI_MSB_FIRST);
     gpio_set_function(LCD_CLK, GPIO_FUNC_SPI);
     gpio_set_function(LCD_DIN, GPIO_FUNC_SPI);
@@ -103,14 +105,9 @@ bool st7789_poll(void) {
 }
 
 bool st7789_submit_rows(unsigned first, unsigned count, const uint8_t *rows) {
-    if (tx_dma < 0 || sending || !count || count > 8 ||
+    if (tx_dma < 0 || sending || !rows || !count ||
         first >= ST7789_HEIGHT || count > ST7789_HEIGHT - first) return false;
     unsigned length = count * ST7789_WIDTH;
-    for (unsigned pixel = 0; pixel < length; ++pixel) {
-        uint16_t color = (rows[pixel / 8] & (1u << (pixel % 8))) ? 0x0843 : 0xffff;
-        packet[pixel * 2] = color >> 8;
-        packet[pixel * 2 + 1] = color;
-    }
     const uint8_t columns[] = {0, 0, 1, 0x3f};
     const uint8_t lines[] = {first >> 8, first, (first + count - 1) >> 8, first + count - 1};
     command(0x2a, columns, sizeof columns);
@@ -125,7 +122,7 @@ bool st7789_submit_rows(unsigned first, unsigned count, const uint8_t *rows) {
     channel_config_set_dreq(&config, spi_get_dreq(spi0, true));
     started = time_us_32();
     sending = true;
-    dma_channel_configure(tx_dma, &config, &spi_get_hw(spi0)->dr, packet, length * 2, true);
+    dma_channel_configure(tx_dma, &config, &spi_get_hw(spi0)->dr, rows, length * 2, true);
     return true;
 }
 

@@ -40,10 +40,11 @@ FRESULT f_close(FIL *f) {
   return (int)f->slot == failed_close ? FR_DISK_ERR : FR_OK;
 }
 bool st7789_init(void) { return true; }
-bool st7789_busy(void) { return false; }
+static bool dma_pending;
+bool st7789_busy(void) { return dma_pending; }
 bool st7789_poll(void) { return true; }
 bool st7789_submit_rows(unsigned first,unsigned count,const uint8_t *rows) {
-  assert(first+count<=240 && count<=8);
+  assert(first+count<=240);
   memcpy(image+first*ST7789_ROW_BYTES,rows,count*ST7789_ROW_BYTES);return true;
 }
 static void setup(void) {
@@ -95,18 +96,21 @@ int main(int argc,char **argv) {
   screen_waveforms_begin(1,2,0);assert(screen_status.cache_valid==0);
   screen_waveforms_step(0,250000);screen_waveforms_cancel();assert(!handles);
   setup(); screen_waveforms_begin(0,0,0); finish(); screen_init();
+  for (unsigned x=0;x<SW_COLUMNS;++x)
+    peaks[0][x]=(uint8_t)(30+(x*17u%210));
   screen_snapshot state={.generation=1,.bank=0,.slot=0,.phase=6,.size=8,.bpm=120,.slice=0,
                          .flags=ZS_VALID|ZS_FORWARD};
   screen_publish(&state); screen_test_now=300000;
   for(unsigned n=0;n<30;++n) screen_service(screen_test_now+n*1000);
   assert(screen_status.frames==1 && available && boundary_count==2);
-  assert(active_first==0 && active_last==152 && playhead==228);
+  assert(active_first==0 && active_last==144 && playhead==216);
   if(argc>1) {
-    FILE *out=fopen(argv[1],"wb");assert(out);fprintf(out,"P4\n320 240\n");
-    for(unsigned n=0;n<sizeof image;++n) {
-      uint8_t value=(uint8_t)~image[n], reversed=0;
-      for(unsigned b=0;b<8;++b) reversed|=((value>>b)&1u)<<(7-b);
-      fputc(reversed,out);
+    FILE *out=fopen(argv[1],"wb");assert(out);fprintf(out,"P6\n320 240\n255\n");
+    for(unsigned n=0;n<sizeof image;n+=2) {
+      unsigned color=((unsigned)image[n]<<8)|image[n+1];
+      fputc(((color>>11)&31)*255/31,out);
+      fputc(((color>>5)&63)*255/63,out);
+      fputc((color&31)*255/31,out);
     }
     fclose(out);
   }
@@ -121,17 +125,26 @@ int main(int argc,char **argv) {
   // Narrow peaks at both ends survive the 384 -> 304 column reduction.
   memset(peaks[0],0,SW_COLUMNS);
   peaks[0][0]=peaks[0][SW_COLUMNS-1]=255;
-  frame.slot=0;active_first=active_last=0;playhead=WAVE_COLUMNS;
-  memset(boundary_bits,0,sizeof boundary_bits);
-  memset(scratch,255,8*ST7789_ROW_BYTES);
-  raster_line(48);
-  assert(!(scratch[8/8] & (1u<<(8%8))));
-  unsigned right=8+WAVE_COLUMNS-1;
-  assert(!(scratch[right/8] & (1u<<(right%8))));
-  assert(scratch[9/8] & (1u<<(9%8)));
+  state.effects=1u<<14;
+  state.flags=ZS_VALID|ZS_STOPPED;
+  screen_publish(&state);screen_service(1800000);
+  assert(heights[0]==WAVE_AMPLITUDE && heights[WAVE_COLUMNS-1]==WAVE_AMPLITUDE);
+  assert(heights[1]==0 && !tracking && frame.effects==(1u<<14));
+  raster_line(WAVE_MIDDLE-WAVE_AMPLITUDE);
+  assert(scratch[WAVE_X]>0 && scratch[WAVE_X+1]==0);
+  assert(scratch[WAVE_X+WAVE_COLUMNS-1]>0);
   assert(column(0,0)==0 && column(100,100)==WAVE_COLUMNS &&
          column(101,100)==WAVE_COLUMNS);
+  // A snapshot arriving during DMA cannot mutate its source framebuffer.
+  uint32_t before_crc=sw_crc32(framebuffer,ST7789_BUFFER_BYTES);
+  unsigned before_frames=screen_status.frames;
+  dma_pending=true;state.phase=2;screen_publish(&state);
+  screen_service(1900000);
+  assert(screen_status.frames==before_frames &&
+         sw_crc32(framebuffer,ST7789_BUFFER_BYTES)==before_crc);
+  dma_pending=false;screen_service(1900000);
+  assert(screen_status.frames==before_frames+1 && playhead==72);
   screen_boot_message("INSERT SD CARD");
   puts("PASS: golden codec, all corruption/truncation bytes, sparse slots, IO failures, deadline/resume, cancellation, raster and generation checks");
-  free(peaks); peaks=NULL;
+  free(peaks); peaks=NULL;free(framebuffer);framebuffer=NULL;
 }

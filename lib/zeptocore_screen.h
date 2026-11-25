@@ -10,11 +10,12 @@
 #define ZS_CALL(...) do { __VA_ARGS__; } while (0)
 enum { ZS_VALID = 1, ZS_FORWARD = 2, ZS_STOPPED = 4, ZS_MUTED = 8 };
 typedef struct {
-  uint32_t generation, bank, slot, phase, size, bpm, slice, flags;
+  uint32_t generation, bank, slot, phase, size, bpm, slice, flags, effects;
 } screen_snapshot;
 typedef struct {
   uint32_t frames, transfers_failed, cache_bank, cache_valid, loaded, missing,
-           invalid, io_errors, loading_us, snapshot_misses, cache_no_memory;
+           invalid, io_errors, loading_us, snapshot_misses, cache_no_memory,
+           render_us, maximum_render_us, frame_interval_us;
 } screen_status_t;
 extern volatile screen_status_t screen_status;
 void screen_init(void);
