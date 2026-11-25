@@ -118,6 +118,20 @@ int main(int argc,char **argv) {
   state.flags=ZS_VALID|ZS_FORWARD;screen_publish(&state);
   for(unsigned n=0;n<30;++n) screen_service(1400000+n*1000);
   assert(available && boundary_count==2);
+  // Narrow peaks at both ends survive the 384 -> 304 column reduction.
+  memset(peaks[0],0,SW_COLUMNS);
+  peaks[0][0]=peaks[0][SW_COLUMNS-1]=255;
+  frame.slot=0;active_first=active_last=0;playhead=WAVE_COLUMNS;
+  memset(boundary_bits,0,sizeof boundary_bits);
+  memset(scratch,255,8*ST7789_ROW_BYTES);
+  raster_line(48);
+  assert(!(scratch[8/8] & (1u<<(8%8))));
+  unsigned right=8+WAVE_COLUMNS-1;
+  assert(!(scratch[right/8] & (1u<<(right%8))));
+  assert(scratch[9/8] & (1u<<(9%8)));
+  assert(column(0,0)==0 && column(100,100)==WAVE_COLUMNS &&
+         column(101,100)==WAVE_COLUMNS);
+  screen_boot_message("INSERT SD CARD");
   puts("PASS: golden codec, all corruption/truncation bytes, sparse slots, IO failures, deadline/resume, cancellation, raster and generation checks");
   free(peaks); peaks=NULL;
 }
