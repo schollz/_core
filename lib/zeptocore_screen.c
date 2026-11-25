@@ -30,8 +30,8 @@ enum { SNAPSHOT_WORDS = sizeof(screen_snapshot) / sizeof(uint32_t) };
 static _Atomic uint32_t revision, snapshot_words[SNAPSHOT_WORDS];
 static screen_snapshot frame;
 _Static_assert(sizeof(screen_snapshot) == 9 * sizeof(uint32_t), "snapshot word layout");
-enum { WAVE_COLUMNS = 288, WAVE_X = 16, WAVE_TOP = 44, WAVE_BOTTOM = 180,
-       WAVE_MIDDLE = 112, WAVE_AMPLITUDE = 56 };
+enum { WAVE_COLUMNS = 288, WAVE_X = 16, WAVE_TOP = 28, WAVE_BOTTOM = 196,
+       WAVE_MIDDLE = 112, WAVE_AMPLITUDE = 84, EFFECT_TOP = 44 };
 static unsigned boundary_count;
 static uint8_t *framebuffer;
 static uint8_t heights[WAVE_COLUMNS];
@@ -175,16 +175,16 @@ static void raster_line(unsigned y) {
   text_row(y, 310 - (int)strlen(tempo) * 8, 198, tempo, false, 196);
   text_row(y, 10, 222, transport, true, 119);
   // The JUCE scope uses only small corner brackets, not a surrounding box.
-  if ((y >= 34 && y < 43) || (y >= 182 && y <= 190)) {
+  if ((y >= 26 && y < 35) || (y >= 188 && y <= 196)) {
     pixel(8, 119); pixel(311, 119);
-    if (y == 34 || y == 190)
+    if (y == 26 || y == 196)
       for (unsigned n = 0; n < 9; ++n) { pixel(8 + n, 119); pixel(311 - n, 119); }
   }
   if (y >= WAVE_TOP && y < WAVE_BOTTOM) {
     // Same 4-column, 5-row glyph order as the native JUCE visualizer.
     for (unsigned i = 0; i < 19; ++i) {
       unsigned left = WAVE_X + (i % 4) * 72 + 27;
-      unsigned top = WAVE_TOP + (i / 4) * 27 + 4;
+      unsigned top = EFFECT_TOP + (i / 4) * 27 + 4;
       bool active = i < 16 && (frame.effects & (1u << i));
       if (y >= top && y < top + 18) {
         const uint8_t *glyph = screen_icons[i] + (y - top) * 18;

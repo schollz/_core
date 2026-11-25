@@ -151,6 +151,8 @@ are under `artifacts/weact-rp2350-bringup/` and the build directory.
 The subsequent layout port retains the existing waveform format and card
 contents. The user confirmed the layout on hardware and requested a purple
 foreground and removal of the playhead diamond; those changes are installed.
+The waveform amplitude is now 1.5× taller: full-scale peaks span 168 pixels
+vertically, with the scope expanded between the existing header and footer.
 No spectrum metadata or sample-manager changes are required.
 
 The final refresh measurement was **17.6 fps** over five seconds, compared
