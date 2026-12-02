@@ -14,6 +14,8 @@
 #if defined(SEEK_TIMING_WITNESS) && SEEK_TIMING_WITNESS
 volatile zd_witness_t zeptocore_timing_witness;
 volatile uint32_t zeptocore_witness_rendered;
+#endif
+#if (defined(SEEK_TIMING_WITNESS) && SEEK_TIMING_WITNESS) || ZEPTOCORE_SCREEN
 volatile uint32_t zeptocore_starvation_witness;
 #endif
 
@@ -636,7 +638,7 @@ static inline void audio_start_dma_transfer() {
 
   shared_state.playing_buffer = ab;
   if (!ab) {
-#if defined(SEEK_TIMING_WITNESS) && SEEK_TIMING_WITNESS
+#if (defined(SEEK_TIMING_WITNESS) && SEEK_TIMING_WITNESS) || ZEPTOCORE_SCREEN
     ++zeptocore_starvation_witness;
 #endif
     DEBUG_PINS_XOR(audio_timing, 1);

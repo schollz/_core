@@ -1,6 +1,11 @@
 # Set minimum required version of CMake
 cmake_minimum_required(VERSION 3.12)
 
+option(ZEPTOCORE_SCREEN "RP2354B Zeptocore with Waveshare Pico-LCD-2" OFF)
+if(ZEPTOCORE_SCREEN)
+    include(${CMAKE_CURRENT_LIST_DIR}/cmake/zeptocore_screen.cmake)
+endif()
+
 # Pull in PICO SDK (must be before project)
 include(${CMAKE_CURRENT_LIST_DIR}/lib/cmake/pico_sdk_import.cmake)
 
@@ -119,6 +124,12 @@ target_compile_options(${PROJECT_NAME} PRIVATE
 )
 
 include(${CORE_COMPILE_DEFINITIONS})
+if(ZEPTOCORE_SCREEN)
+    target_sources(${PROJECT_NAME} PRIVATE lib/zeptocore_screen.c lib/st7789.c)
+    target_link_libraries(${PROJECT_NAME} hardware_spi hardware_dma)
+    pico_set_program_name(${PROJECT_NAME} "zeptocore-screen")
+endif()
+target_compile_definitions(${PROJECT_NAME} PRIVATE ZEPTOCORE_SCREEN=$<BOOL:${ZEPTOCORE_SCREEN}>)
 if(ZEPTOCORE_VISUALIZER)
     get_target_property(VISUALIZER_DEVICE_DEFINITIONS ${PROJECT_NAME} COMPILE_DEFINITIONS)
     if("INCLUDE_ECTOCORE=1" IN_LIST VISUALIZER_DEVICE_DEFINITIONS)

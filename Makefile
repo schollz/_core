@@ -32,7 +32,7 @@ endif
 VISUALIZER_SUFFIX := $(if $(filter ON,$(ZEPTOCORE_VISUALIZER)),_visualizer,)
 CORE_COMPILE_DEFINITIONS ?= $(CURDIR)/lib/cmake/target_compile_definitions.cmake
 CORE_NO_OVERCLOCK ?= OFF
-CORE_CMAKE_OPTIONS = -DZEPTOCORE_VISUALIZER=$(ZEPTOCORE_VISUALIZER) -DCORE_COMPILE_DEFINITIONS="$(CORE_COMPILE_DEFINITIONS)" -DCORE_NO_OVERCLOCK=$(CORE_NO_OVERCLOCK)
+CORE_CMAKE_OPTIONS = -DZEPTOCORE_SCREEN=OFF -DZEPTOCORE_VISUALIZER=$(ZEPTOCORE_VISUALIZER) -DCORE_COMPILE_DEFINITIONS="$(CORE_COMPILE_DEFINITIONS)" -DCORE_NO_OVERCLOCK=$(CORE_NO_OVERCLOCK)
 PICOTOOL ?= picotool
 UPLOAD_UF2 ?= build/_core.uf2
 PICOTOOL_LOAD_FLAGS ?= --family rp2040 -f -x -v
@@ -68,6 +68,12 @@ install_go21:
 zeptoboard: pico-sdk pico-extras copyboard lib/fuzz.h lib/transfer_saturate2.h lib/sinewaves2.h lib/crossfade4_441.h lib/resonantfilter_data.h lib/cuedsounds.h build
 	make -C build -j$(NPROCS)
 	cp build/_core.uf2 zeptoboard.uf2
+
+.PHONY: zeptocore-screen
+zeptocore-screen: check-pico-dependencies ensure_arm_toolchain lib/fuzz.h lib/transfer_saturate2.h lib/sinewaves2.h lib/crossfade4_441.h lib/resonantfilter_data.h lib/cuedsounds.h
+	cmake -S . -B build-zeptocore-rp2350-screen -DZEPTOCORE_SCREEN=ON -DZEPTOCORE_VISUALIZER=$(ZEPTOCORE_VISUALIZER) -DCMAKE_BUILD_TYPE=Release
+	cmake --build build-zeptocore-rp2350-screen --parallel $(NPROCS)
+	cp build-zeptocore-rp2350-screen/_core.uf2 zeptocore-screen.uf2
 
 # Select the device before configuration, including parallel Make invocations.
 zeptocore zeptocore_nooverclock: CORE_COMPILE_DEFINITIONS = $(CURDIR)/lib/cmake/zeptocore_compile_definitions.cmake

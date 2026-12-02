@@ -111,6 +111,10 @@ The firmware for the zeptocore is written in C, and instructions for building it
 
 ### zeptocore firmware
 
+The custom RP2354B carrier with a Waveshare Pico-LCD-2 has a separate
+`make zeptocore-screen` target. Prepare its waveform metadata with the native
+JUCE sample manager; see [screen firmware](docs/zeptocore-screen.md).
+
 | Normal | Low latency | Visualizer |
 | --- | --- | --- |
 | [v8.1.0 UF2](https://github.com/schollz/_core/releases/download/v8.1.0/zeptocore_v8.1.0.uf2) | [v8.1.0 UF2](https://github.com/schollz/_core/releases/download/v8.1.0/zeptocore_v8.1.0_low_latency.uf2) | [v8.1.0 UF2](https://github.com/schollz/_core/releases/download/v8.1.0/zeptocore_v8.1.0_visualizer.uf2) |

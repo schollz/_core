@@ -1,0 +1,27 @@
+cmake_minimum_required(VERSION 3.13)
+
+set(PICO_SDK_PATH "${CMAKE_CURRENT_LIST_DIR}/../../pico-sdk" CACHE PATH "Pico SDK")
+set(PICO_BOARD_HEADER_DIRS "${CMAKE_CURRENT_LIST_DIR}/boards")
+set(PICO_BOARD zeptocore_rp2354b CACHE STRING "Target board")
+include(${PICO_SDK_PATH}/external/pico_sdk_import.cmake)
+
+project(rp2350_bringup C CXX ASM)
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_CXX_STANDARD 17)
+pico_sdk_init()
+
+add_executable(rp2350_bringup main.c)
+target_link_libraries(rp2350_bringup pico_stdlib)
+pico_enable_stdio_usb(rp2350_bringup 1)
+pico_enable_stdio_uart(rp2350_bringup 0)
+pico_set_program_name(rp2350_bringup "zeptocore-rp2354b-bringup")
+pico_set_program_version(rp2350_bringup "0.1")
+pico_add_extra_outputs(rp2350_bringup)
+
+add_executable(rp2350_screen_hello screen_hello.c)
+target_link_libraries(rp2350_screen_hello pico_stdlib hardware_spi)
+pico_enable_stdio_usb(rp2350_screen_hello 1)
+pico_enable_stdio_uart(rp2350_screen_hello 0)
+pico_set_program_name(rp2350_screen_hello "zeptocore-rp2354b-screen-hello")
+pico_set_program_version(rp2350_screen_hello "0.1")
+pico_add_extra_outputs(rp2350_screen_hello)
