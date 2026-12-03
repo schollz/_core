@@ -56,6 +56,7 @@ set(CMAKE_CXX_STANDARD 17)
 # Creates a pico-sdk subdirectory in our project for the libraries
 pico_sdk_init()
 include(${CMAKE_CURRENT_LIST_DIR}/lib/cmake/patch_tinyusb.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/lib/cmake/usb_transport.cmake)
 
 # error if there is a warning
 # set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -Werror -Wall")
@@ -124,6 +125,19 @@ target_compile_options(${PROJECT_NAME} PRIVATE
 )
 
 include(${CORE_COMPILE_DEFINITIONS})
+get_target_property(CORE_MIDI_DEFINITIONS ${PROJECT_NAME} COMPILE_DEFINITIONS)
+if("INCLUDE_ZEPTOCORE=1" IN_LIST CORE_MIDI_DEFINITIONS AND "INCLUDE_MIDI=1" IN_LIST CORE_MIDI_DEFINITIONS)
+    target_compile_definitions(${PROJECT_NAME} PRIVATE CORE_MIDI_TRANSPORT=1)
+    target_sources(${PROJECT_NAME} PRIVATE lib/core_midi.c)
+    # TinyUSB printf logging is not safe in the background IRQ, even in Debug.
+    # Keep the bounded SWD counters as the transport's diagnostic interface.
+    get_target_property(CORE_USB_DEFINITIONS tinyusb_common_base INTERFACE_COMPILE_DEFINITIONS)
+    list(FILTER CORE_USB_DEFINITIONS EXCLUDE REGEX "^CFG_TUSB_DEBUG=")
+    list(APPEND CORE_USB_DEFINITIONS CFG_TUSB_DEBUG=0)
+    set_property(TARGET tinyusb_common_base PROPERTY INTERFACE_COMPILE_DEFINITIONS "${CORE_USB_DEFINITIONS}")
+else()
+    target_compile_definitions(${PROJECT_NAME} PRIVATE CORE_MIDI_TRANSPORT=0)
+endif()
 if(ZEPTOCORE_SCREEN)
     target_sources(${PROJECT_NAME} PRIVATE lib/zeptocore_screen.c lib/st7789.c)
     target_link_libraries(${PROJECT_NAME} hardware_spi hardware_dma)

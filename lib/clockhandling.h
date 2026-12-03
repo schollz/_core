@@ -1,5 +1,5 @@
 
-void clock_in_do_update() {
+void clock_in_do_update_at(uint32_t received_us) {
 #ifdef INCLUDE_ECTOCORE
   if (clock_in_activator < 0) {
 #else
@@ -9,7 +9,7 @@ void clock_in_do_update() {
   } else {
     clock_in_do = true;
     clock_in_last_last_time = clock_in_last_time;
-    clock_in_last_time = time_us_32();
+    clock_in_last_time = received_us;
     clock_in_beat_total++;
     clock_in_ready = true;
     if (variable_splice_reset == VARIABLE_SPLICE_RESET_CLOCK)
@@ -23,6 +23,8 @@ void clock_in_do_update() {
     clock_in_beat_total = 0;
   }
 }
+
+void clock_in_do_update() { clock_in_do_update_at(time_us_32()); }
 
 void clock_handling_up(int time_diff) {
   // printf("[clockhandling] clock_handling_up: %d %d\n", time_diff, bpm_new);

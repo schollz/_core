@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define FILEZERO 0
@@ -84,8 +85,30 @@ static void reset_usb_boot(unsigned a, unsigned b)
   assert(a == 0 && b == 0);
   resets++;
 }
+#include "core_midi.h"
+#if CORE_MIDI_TRANSPORT
+static uint32_t transport_session = 1;
+bool core_midi_ready(void) { return mounted; }
+core_midi_tx_state core_midi_channel_state(uint8_t channel) {
+  (void)channel; return (core_midi_tx_state){transport_session, 0};
+}
+bool core_midi_send(const uint8_t *bytes,uint32_t count) {
+  return tud_midi_n_stream_write(0,0,bytes,count)==count;
+}
+bool core_midi_sysex(const uint8_t *payload,uint32_t count) {
+  uint8_t frame[302];assert(count<=300);frame[0]=0xf0;
+  memcpy(frame+1,payload,count);frame[count+1]=0xf7;
+  return tud_midi_n_stream_write(0,0,frame,count+2)==count+2;
+}
+bool core_midi_receive(core_midi_event *event) {
+  event->received_us=100;event->session=transport_session;
+  return tud_midi_n_packet_read(0,event->packet);
+}
+void core_midi_record_dispatch(uint32_t received_us) {assert(received_us==100);}
+#endif
 #include "midi_comm.h"
 #undef printf
+#include "midi_out.h"
 
 static void on(int note, int velocity)
 {
@@ -421,6 +444,16 @@ static void test_commands(void)
   mounted = true;
   queue(5, 0xf7, 0, 0);
   drain();
+#if CORE_MIDI_TRANSPORT
+  // Both transitions happen in USB's owner IRQ, without a foreground poll.
+  command("core_cmd=1,key,49");
+  --packet_count;
+  drain();
+  transport_session += 2;
+  queue(5, 0xf7, 0, 0);
+  drain();
+  assert(generic_count == before);
+#endif
   // Malformed continuation must not supply the ending of a prior command.
   command("core_cmd=1,key,49");
   --packet_count;
@@ -484,6 +517,17 @@ int main(void)
   test_commands();
 #endif
   test_clock_output();
+  // The shared adapter preserves legacy MidiOut note/CC bookkeeping too.
+  MidiOut *sender = MidiOut_malloc(2, true);
+  unsigned writes_before = stream_writes;
+  MidiOut_on(sender, 60, 100);
+  MidiOut_on(sender, 61, 100);
+  assert(stream_writes == writes_before + 3 && sender->last == 61);
+  MidiOut_cc(sender, 7, 64); MidiOut_cc(sender, 7, 64);
+  assert(stream_writes == writes_before + 4);
+  MidiOut_off(sender, 61);
+  assert(sender->last == -1 && stream_writes == writes_before + 5);
+  MidiOut_free(sender);
   printf("MIDI tests passed (MIDI_NOTE_KEY=%d)\n", MIDI_NOTE_KEY);
   return 0;
 }

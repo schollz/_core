@@ -14,6 +14,8 @@ static SampleList bank;
 static uint8_t file_data[16][SW_FILE_BYTES];
 static int file_size[16], failed_read = -1, failed_close = -1;
 static unsigned operations, handles, generation = 1, resident;
+static unsigned midi_dispatch_calls;
+void midi_poll_foreground(void) { ++midi_dispatch_calls; }
 static uint8_t image[ST7789_BUFFER_BYTES];
 static uint8_t workspace[512];
 uint8_t *metadata_foreground_workspace(void) { return workspace; }
@@ -115,7 +117,12 @@ int main(int argc,char **argv) {
   screen_snapshot state={.generation=1,.bank=0,.slot=0,.phase=6,.size=8,.bpm=120,.slice=0,
                          .flags=ZS_VALID|ZS_FORWARD};
   screen_publish(&state); screen_test_now=300000;
-  for(unsigned n=0;n<30;++n) screen_service(screen_test_now+n*1000);
+  screen_service(screen_test_now);
+  assert(drawing_frame && drawing_row==8 && screen_status.frames==0 && midi_dispatch_calls==1);
+  screen_snapshot newer=state;newer.phase=2;screen_publish(&newer);
+  for(unsigned n=1;n<30;++n) screen_service(screen_test_now+n*1000);
+  assert(frame.phase==6 && midi_dispatch_calls==30); // Snapshot changes cannot tear a partially drawn frame.
+  screen_publish(&state);
   assert(screen_status.frames==1 && available && boundary_count==2);
   assert(active_first==0 && active_last==144 && playhead==216);
   if(argc>1) dump_image(argv[1]);
@@ -129,7 +136,7 @@ int main(int argc,char **argv) {
     {"SAMPLE 01","TUNNEL 20%","QUANT 1/16"},
     {"JUMP 33%","EFFECTS 75%","RUNE 3"}};
   for(unsigned key=1;key<=4;++key) {
-    controls.modifier=key;screen_service(300000+key*50000);
+    controls.modifier=key;for(unsigned n=0;n<30;++n)screen_service(300000+key*50000);
     assert(controls_visible);
     for(unsigned knob=0;knob<3;++knob) {
       assert(strcmp(knob_labels[knob],expected[key-1][knob])==0);
@@ -140,7 +147,7 @@ int main(int argc,char **argv) {
       dump_image(path);
     }
   }
-  controls.modifier=0;screen_service(550000);assert(!controls_visible);
+  controls.modifier=0;for(unsigned n=0;n<30;++n)screen_service(550000);assert(!controls_visible);
   char labels[3][SCREEN_KNOB_LABEL_BYTES];
   controls.modifier=1;controls.filter_bypass=true;
   assert(screen_controls_format(&controls,labels) && !strcmp(labels[1],"LPF OFF"));
@@ -166,7 +173,7 @@ int main(int argc,char **argv) {
   peaks[0][0]=peaks[0][SW_COLUMNS-1]=255;
   state.effects=1u<<14;
   state.flags=ZS_VALID|ZS_STOPPED;
-  screen_publish(&state);screen_service(1800000);
+  screen_publish(&state);for(unsigned n=0;n<30;++n)screen_service(1800000);
   assert(heights[0]==WAVE_AMPLITUDE && heights[WAVE_COLUMNS-1]==WAVE_AMPLITUDE);
   assert(heights[1]==0 && !tracking && frame.effects==(1u<<14));
   raster_line(WAVE_MIDDLE-WAVE_AMPLITUDE);
@@ -181,7 +188,7 @@ int main(int argc,char **argv) {
   screen_service(1900000);
   assert(screen_status.frames==before_frames &&
          sw_crc32(framebuffer,ST7789_BUFFER_BYTES)==before_crc);
-  dma_pending=false;screen_service(1900000);
+  dma_pending=false;for(unsigned n=0;n<30;++n)screen_service(1900000);
   assert(screen_status.frames==before_frames+1 && playhead==72);
   // Plain playhead: exactly two columns, with no diamond at its foot.
   tracking=true;frame.effects=0;playhead=WAVE_COLUMNS/2;

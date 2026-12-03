@@ -4,117 +4,43 @@
 #include <stdio.h>  // Include for vsnprintf
 #include "visualizer_telemetry.h"
 #include "midi_receive.h"
+#include "midi_backend.h"
+#include "midi_dispatch.h"
+#if CORE_MIDI_TRANSPORT
+static bool midi_usb_timing_active;
+static uint32_t midi_usb_timing_us;
+#endif
 
 uint32_t send_buffer_as_sysex(char *buffer, uint32_t bufsize)
 {
-  uint8_t sysex_data[bufsize + 2]; // +2 for SysEx start and end bytes
-
-  sysex_data[0] = 0xF0; // Start of SysEx
-  for (uint32_t i = 0; i < bufsize; i++)
-  {
-    sysex_data[i + 1] = buffer[i]; // Copy buffer into SysEx data
-  }
-  sysex_data[bufsize + 1] = 0xF7; // End of SysEx
-
-  return tud_midi_n_stream_write(0, 0, sysex_data, sizeof(sysex_data));
+  return midi_backend_sysex((const uint8_t *)buffer, bufsize);
 }
 
 uint32_t send_text_as_sysex(const char *text)
 {
-  uint32_t text_length = strlen(text); // Get the length of the text
-  uint8_t sysex_data[text_length + 2]; // +2 for SysEx start and end bytes
-
-  sysex_data[0] = 0xF0; // Start of SysEx
-  for (uint32_t i = 0; i < text_length; i++)
-  {
-    sysex_data[i + 1] = text[i]; // Copy text into SysEx data
-  }
-  sysex_data[text_length + 1] = 0xF7; // End of SysEx
-
-  // Call the stream write function with the SysEx message
-  return tud_midi_n_stream_write(0, 0, sysex_data, sizeof(sysex_data));
+  return midi_backend_sysex((const uint8_t *)text, strlen(text));
 }
 
-void send_midi_clock()
-{
-#if ZV_ENABLED
-  zv_realtime_enqueue(0xf8);
-#else
-  // Ensure TinyUSB stack is initialized and ready
-  if (tud_ready())
-  {
-    // Construct the MIDI message
-    // MIDI Timing Clock message format: 0xF8
-    uint8_t midi_message[1];
-    midi_message[0] = 0xF8; // Timing Clock command
-
-    // Send the MIDI message
-    tud_midi_n_stream_write(0, 0, midi_message, sizeof(midi_message));
-  }
-#endif
-}
-
-void send_midi_start()
-{
-#if ZV_ENABLED
-  zv_realtime_enqueue(0xfa);
-#else
-  // Ensure TinyUSB stack is initialized and ready
-  if (tud_ready())
-  {
-    // Construct the MIDI message
-    // MIDI Start message format: 0xFA
-    uint8_t midi_message[1];
-    midi_message[0] = 0xFA; // Start command
-
-    // Send the MIDI message
-    tud_midi_n_stream_write(0, 0, midi_message, sizeof(midi_message));
-  }
-#endif
-}
-
-void send_midi_stop()
-{
-#if ZV_ENABLED
-  zv_realtime_enqueue(0xfc);
-#else
-  // Ensure TinyUSB stack is initialized and ready
-  if (tud_ready())
-  {
-    // Construct the MIDI message
-    // MIDI Stop message format: 0xFC
-    uint8_t midi_message[1];
-    midi_message[0] = 0xFC; // Stop command
-
-    // Send the MIDI message
-    tud_midi_n_stream_write(0, 0, midi_message, sizeof(midi_message));
-  }
-#endif
-}
+void send_midi_clock(void) { midi_backend_realtime(0xf8); }
+void send_midi_start(void) { midi_backend_realtime(0xfa); }
+void send_midi_stop(void) { midi_backend_realtime(0xfc); }
 
 void send_midi_note_on(uint8_t note, uint8_t velocity)
 {
-  // Ensure TinyUSB stack is initialized and ready
-  if (tud_ready())
-  {
-    // MIDI cable number 0, Note On event, channel 1
-    uint8_t channel = 0; // MIDI channels are 0-15
-
-    // Construct the MIDI message
-    // MIDI Note On message format: 0x9n, where n is the channel number
-    uint8_t midi_message[3];
-    midi_message[0] = 0x90 | channel; // Note On command with channel
-    midi_message[1] = note;           // MIDI note number
-    midi_message[2] = velocity;       // Note velocity
-
-    // Send the MIDI message
-    tud_midi_n_stream_write(0, 0, midi_message, sizeof(midi_message));
-  }
+  if (midi_backend_ready())
+    midi_backend_write((uint8_t[]){0x90, note, velocity}, 3);
 }
 
 int printf_sysex(const char *format, ...)
 {
-  if (!tud_ready())
+#if CORE_MIDI_TRANSPORT
+  if (!midi_backend_ready()) return 0;
+  char text[301]; va_list args;
+  va_start(args,format); int n=vsnprintf(text,sizeof text,format,args); va_end(args);
+  if(n<0)return 0;
+  return midi_backend_sysex((const uint8_t *)text, (uint32_t)n);
+#else
+  if (!midi_backend_ready())
   {
     return 0;
   }
@@ -129,6 +55,7 @@ int printf_sysex(const char *format, ...)
   va_end(args);
 
   return send_text_as_sysex(text);
+#endif
 }
 
 typedef void (*midi_comm_callback)(uint8_t, uint8_t, uint8_t, uint8_t);
@@ -137,6 +64,9 @@ typedef void (*midi_comm_callback)(uint8_t, uint8_t, uint8_t, uint8_t);
 static char midi_command_buffer[64];
 static uint8_t midi_command_length;
 static bool midi_command_active;
+#if CORE_MIDI_TRANSPORT
+static uint32_t midi_command_session;
+#endif
 
 static void midi_command_reset(void)
 {
@@ -151,6 +81,11 @@ static void midi_command_execute(midi_comm_callback callback)
   if (strncmp(midi_command_buffer, prefix, strlen(prefix)) != 0)
     return;
   const char *operation = midi_command_buffer + strlen(prefix);
+#if CORE_MIDI_TRANSPORT && SEEK_DIAGNOSTICS
+  ++midi_test.executions;
+  if (strcmp(midi_command_buffer, "core_cmd=1,key,00") == 0)
+    ++midi_test.stale_completions;
+#endif
   if (strcmp(operation, "hello") == 0)
   {
     send_text_as_sysex("core_caps=1");
@@ -233,25 +168,49 @@ static void midi_command_packet(uint8_t cin, const uint8_t *bytes,
 }
 #endif
 
-void midi_comm_task(midi_comm_callback callback, callback_int_int midi_note_on,
+// True means one event was consumed, including filtered or malformed input.
+bool midi_comm_task(midi_comm_callback callback, callback_int_int midi_note_on,
                     callback_int midi_note_off, callback_void midi_start,
                     callback_void midi_continue, callback_void midi_stop,
                     callback_void midi_timing,
                     callback_uint8_uint8_uint8 midi_control_change)
 {
 #ifdef INCLUDE_ZEPTOCORE
+#if CORE_MIDI_TRANSPORT
+  if (!core_midi_ready())
+#else
   if (!tud_mounted())
+#endif
   {
     midi_command_reset();
-    return;
+    return false;
   }
 #endif
   // A stream read can merge a clock byte with part of the following note.
   // Consume one complete USB MIDI event per foreground iteration instead.
   uint8_t packet[4];
-  if (!tud_midi_n_packet_read(0, packet) || (packet[0] >> 4) != 0)
+#if CORE_MIDI_TRANSPORT
+  core_midi_event event;
+  if (!core_midi_receive(&event)) return false;
+#ifdef INCLUDE_ZEPTOCORE
+  if (midi_command_session != event.session) {
+    midi_command_reset();
+    midi_command_session = event.session;
+#if SEEK_DIAGNOSTICS
+    ++midi_test.session_resets;
+#endif
+  }
+#endif
+  core_midi_record_dispatch(event.received_us);
+  memcpy(packet,event.packet,4);
+  midi_usb_timing_us=event.received_us;
+  if ((packet[0] >> 4) != 0)
+#else
+  if (!tud_midi_n_packet_read(0, packet)) return false;
+  if ((packet[0] >> 4) != 0)
+#endif
   {
-    return;
+    return true;
   }
   static const uint8_t packet_lengths[16] = {
       0, 0, 2, 3, 3, 1, 2, 3, 3, 3, 3, 3, 2, 2, 3, 1};
@@ -263,7 +222,7 @@ void midi_comm_task(midi_comm_callback callback, callback_int_int midi_note_on,
 #ifdef INCLUDE_ZEPTOCORE
     midi_command_packet(cin, midi_buffer, bytes_read, callback);
 #endif
-    return;
+    return true;
   }
 #ifdef INCLUDE_ZEPTOCORE
   // Channel/system-common traffic cancels a partial frame; realtime does not.
@@ -272,14 +231,14 @@ void midi_comm_task(midi_comm_callback callback, callback_int_int midi_note_on,
 #endif
   if (!bytes_read)
   {
-    return;
+    return true;
   }
   // Channel-voice CINs must agree with the status and contain MIDI data bytes.
   if (cin >= 8 && cin <= 14 &&
       ((midi_buffer[0] >> 4) != cin || midi_buffer[1] >= 0x80 ||
        (bytes_read == 3 && midi_buffer[2] >= 0x80)))
   {
-    return;
+    return true;
   }
   if (cin == 15 && midi_buffer[0] == 0xf8)
   {
@@ -287,9 +246,15 @@ void midi_comm_task(midi_comm_callback callback, callback_int_int midi_note_on,
     usb_midi_present = true;
     if (midi_timing != NULL)
     {
+#if CORE_MIDI_TRANSPORT
+      midi_usb_timing_active=true;
+#endif
       midi_timing();
+#if CORE_MIDI_TRANSPORT
+      midi_usb_timing_active=false;
+#endif
     }
-    return;
+    return true;
   }
   else if (cin == 15 && midi_buffer[0] == 0xfa)
   {
@@ -299,7 +264,7 @@ void midi_comm_task(midi_comm_callback callback, callback_int_int midi_note_on,
     {
       midi_start();
     }
-    return;
+    return true;
   }
   else if (cin == 15 && midi_buffer[0] == 0xfb)
   {
@@ -309,7 +274,7 @@ void midi_comm_task(midi_comm_callback callback, callback_int_int midi_note_on,
     {
       midi_continue();
     }
-    return;
+    return true;
   }
   else if (cin == 15 && midi_buffer[0] == 0xfc)
   {
@@ -319,11 +284,11 @@ void midi_comm_task(midi_comm_callback callback, callback_int_int midi_note_on,
     {
       midi_stop();
     }
-    return;
+    return true;
   }
 #ifdef INCLUDE_ZEPTOCORE
   if (cin < 8 || cin > 14 || !midi_receive_matches(midi_buffer[0]))
-    return;
+    return true;
 #endif
   if (cin == 11 && midi_receive_matches(midi_buffer[0]))
   {
@@ -334,12 +299,12 @@ void midi_comm_task(midi_comm_callback callback, callback_int_int midi_note_on,
       send_text_as_sysex("command=reset");
       sleep_ms(10);
       reset_usb_boot(0, 0);
-      return;
+      return true;
     }
     else if (channel == 0 && midi_buffer[1] == 1)
     {
       send_text_as_sysex("version=v8.1.0");
-      return;
+      return true;
     }
 #endif
     // CONTROL CHANGE
@@ -347,7 +312,7 @@ void midi_comm_task(midi_comm_callback callback, callback_int_int midi_note_on,
     {
       midi_control_change(channel, midi_buffer[1], midi_buffer[2]);
     }
-    return;
+    return true;
   }
   else if (cin == 8 && midi_receive_matches(midi_buffer[0]))
   {
@@ -357,7 +322,7 @@ void midi_comm_task(midi_comm_callback callback, callback_int_int midi_note_on,
     {
       midi_note_off(midi_buffer[1]);
     }
-    return;
+    return true;
   }
   else if (cin == 9 && midi_receive_matches(midi_buffer[0]))
   {
@@ -372,7 +337,7 @@ void midi_comm_task(midi_comm_callback callback, callback_int_int midi_note_on,
     {
       midi_note_on(midi_buffer[1], midi_buffer[2]);
     }
-    return;
+    return true;
   }
 #ifndef INCLUDE_ZEPTOCORE
   if (bytes_read == 3)
@@ -391,6 +356,7 @@ void midi_comm_task(midi_comm_callback callback, callback_int_int midi_note_on,
     }
   }
 #endif
+  return true;
 }
 
 #define printf printf_sysex

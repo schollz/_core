@@ -190,6 +190,8 @@ def main():
     parser.add_argument("--elf", required=True)
     parser.add_argument("--socket", default=DEFAULT_SOCKET)
     parser.add_argument("--openocd", default="openocd")
+    parser.add_argument("--target", choices=("rp2040", "rp2350"), default="rp2040")
+    parser.add_argument("--openocd-scripts", type=Path, help="Scripts matching the selected OpenOCD binary")
     parser.add_argument("--probe-serial", default="E6632891E3889E30")
     parser.add_argument("--adapter-khz", type=int, default=1000)
     parser.add_argument("--artifacts", type=Path, default=Path("artifacts/seek/captures"))
@@ -211,7 +213,10 @@ def main():
                 port = reservation.getsockname()[1]
             output = (args.artifacts / "openocd.log").open("a")
             logs.append(output)
-            command = [args.openocd, "-f", "interface/cmsis-dap.cfg", "-f", "target/rp2040.cfg",
+            command = [args.openocd]
+            if args.openocd_scripts:
+                command += ["-s", str(args.openocd_scripts)]
+            command += ["-f", "interface/cmsis-dap.cfg", "-f", f"target/{args.target}.cfg",
                        "-c", "bindto 127.0.0.1", "-c", "gdb_port disabled",
                        "-c", "telnet_port disabled", "-c", f"tcl_port {port}",
                        "-c", f"adapter speed {args.adapter_khz}"]
@@ -228,7 +233,7 @@ def main():
         deadline = time.monotonic()+5
         while True:
             try:
-                rpc = OpenOcdRpc(port, log=rpc_log)
+                rpc = OpenOcdRpc(port, log=rpc_log, target=args.target)
                 break
             except OSError:
                 if process and process.poll() is not None:

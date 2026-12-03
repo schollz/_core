@@ -7,6 +7,36 @@
 #ifdef INCLUDE_MIDI
 #include "midi_comm_callback.h"
 #endif
+#include "midi_dispatch.h"
+#if CORE_MIDI_TRANSPORT
+static bool midi_dispatch_ready;
+#include "midi_diagnostics_impl.h"
+void midi_poll_foreground(void) {
+  if(!midi_dispatch_ready)return;
+  core_midi_foreground_checkpoint();
+  uint32_t started=time_us_32();
+#if SEEK_DIAGNOSTICS
+  ++midi_test.polls;
+  bool dispatch = midi_test_step();
+#else
+  bool dispatch = true;
+#endif
+  for(unsigned i=0;dispatch && i<32 && time_us_32()-started<500;++i) {
+#if SEEK_DIAGNOSTICS
+    ++midi_test.dispatch_attempts;
+#endif
+    if (!midi_comm_task(midi_comm_callback_fn,midi_note_on,midi_note_off,
+                        midi_start,midi_continue,midi_stop,midi_timing,midi_control_change))
+      break;
+  }
+  ZV_CALL(zv_service(time_us_32(),core_midi_ready(),NULL));
+#if SEEK_DIAGNOSTICS
+  uint32_t elapsed = time_us_32() - started;
+  midi_test.poll_total_us += elapsed;
+  if (elapsed > midi_test.max_poll_us) midi_test.max_poll_us = elapsed;
+#endif
+}
+#endif
 #ifdef INCLUDE_SSD1306
 #include "image.h"
 #include "ssd1306.h"
@@ -223,7 +253,11 @@ void __not_in_flash_func(input_handling)()
     ResonantFilter_setFc(resFilter[channel], global_filter_index);
   }
 #ifdef INCLUDE_MIDI
+#if CORE_MIDI_TRANSPORT
+  core_midi_init();
+#else
   tusb_init();
+#endif
 #endif
 
 #ifdef INCLUDE_SSD1306
@@ -257,13 +291,23 @@ void __not_in_flash_func(input_handling)()
   clock_start_stop_sync = true;
   ZD_CALL(zd_control.context[2] = getFreeHeap());
   metadata_optional_reverb();
+#if CORE_MIDI_TRANSPORT
+  core_midi_event stale;
+  while(core_midi_receive(&stale)) {}
+  midi_dispatch_ready=true;
+#endif
   while (1)
   {
+    midi_poll_foreground();
     audio_media_poll();
+    midi_poll_foreground();
     ZS_CALL(screen_service(time_us_32()));
     metadata_deferred_presets();
     ZD_CALL(zd_service(ZD_CONTROL));
 #ifdef INCLUDE_MIDI
+#if CORE_MIDI_TRANSPORT
+    midi_poll_foreground();
+#else
     tud_task();
     ZV_CALL(zv_realtime_service(tud_mounted(), tud_midi_packet_write));
     // Complete any partially queued telemetry before processing commands that
@@ -277,6 +321,7 @@ void __not_in_flash_func(input_handling)()
                    midi_control_change);
     ZV_CALL(zv_service(time_us_32(), tud_mounted(), tud_midi_packet_write));
     ZV_CALL(if (zv_tx_pending()) continue);
+#endif
 #endif
 
     if (!total_number_samples)
@@ -655,7 +700,7 @@ void __not_in_flash_func(input_handling)()
 
 #ifdef BTN_COL_START
     if (!is_arcade_box)
-      button_handler(bm);
+      { button_handler(bm); midi_poll_foreground(); }
 #endif
 
 #ifdef INCLUDE_CLOCKINPUT
@@ -852,7 +897,7 @@ void __not_in_flash_func(input_handling)()
 
 #ifdef BTN_COL_START
     if (!is_arcade_box)
-      button_handler(bm);
+      { button_handler(bm); midi_poll_foreground(); }
 #endif
 
 #ifdef INCLUDE_CLOCKINPUT
@@ -1150,7 +1195,7 @@ void __not_in_flash_func(input_handling)()
 
 #ifdef BTN_COL_START
     if (!is_arcade_box)
-      button_handler(bm);
+      { button_handler(bm); midi_poll_foreground(); }
 #endif
 
 #ifdef INCLUDE_CLOCKINPUT

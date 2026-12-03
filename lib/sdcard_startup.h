@@ -788,7 +788,11 @@ void sdcard_startup() {
     do {
       result=metadata_load_step(time_us_32());
 #ifdef INCLUDE_MIDI
+      #if CORE_MIDI_TRANSPORT
+      midi_poll_foreground();
+#else
       if(tud_inited())tud_task();
+#endif
 #endif
       ZD_CALL(zd_service(ZD_CONTROL));
     } while(result==0);

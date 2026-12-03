@@ -1,5 +1,6 @@
 // Copyright 2026 Zack Scholl, GPLv3.0
 #include "visualizer_telemetry.h"
+#include "core_midi.h"
 #if ZV_ENABLED
 #include <stdatomic.h>
 #include <stdio.h>
@@ -137,6 +138,12 @@ void zv_service(uint32_t now, bool connected, bool (*write_packet)(const uint8_t
     pending_at = now;
     last_sent = snapshot;
   }
+#if CORE_MIDI_TRANSPORT
+  (void)write_packet;
+  if(core_midi_sysex(pending+1,pending_size-2)) {
+    pending_size=pending_offset=0; sent_at=now; sent_once=true; requested=false;
+  }
+#else
   for (unsigned i = 0; i < 16 && pending_size; ++i) {
     unsigned remaining = pending_size - pending_offset;
     unsigned count = remaining < 3 ? remaining : 3;
@@ -151,5 +158,6 @@ void zv_service(uint32_t now, bool connected, bool (*write_packet)(const uint8_t
       requested = false;
     }
   }
+#endif
 }
 #endif

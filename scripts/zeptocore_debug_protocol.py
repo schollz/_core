@@ -84,7 +84,9 @@ class ElfImage:
 
 
 class OpenOcdRpc:
-    def __init__(self, port: int, timeout: float = 2, log=None):
+    def __init__(self, port: int, timeout: float = 2, log=None, *, target="rp2040"):
+        self.targets = {"rp2040": ("rp2040.core0", "rp2040.core1"),
+                        "rp2350": ("rp2350.cm0", "rp2350.cm1")}[target]
         self.sock = socket.create_connection(("127.0.0.1", port), timeout)
         self.sock.settimeout(timeout)
         self.log = log
@@ -110,10 +112,10 @@ class OpenOcdRpc:
 
     def running(self):
         states = []
-        for core in range(2):
+        for target in self.targets:
             # Poll updates OpenOCD's state cache without requesting a halt.
-            self.command(f"rp2040.core{core} arp_poll")
-            states.append(self.command(f"rp2040.core{core} curstate").strip())
+            self.command(f"{target} arp_poll")
+            states.append(self.command(f"{target} curstate").strip())
         if states != ["running", "running"]:
             raise DiagnosticError(f"target is not running: {states}")
         return states

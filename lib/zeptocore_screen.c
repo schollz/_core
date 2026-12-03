@@ -1,5 +1,6 @@
 // Copyright 2026 Zack Scholl, GPLv3.0
 #include "zeptocore_screen.h"
+#include "midi_dispatch.h"
 #include "bank_metadata.h"
 #include "ff.h"
 #include "screen_waveform_format.h"
@@ -145,7 +146,11 @@ void screen_boot_startup(unsigned bank, unsigned selected_slot) {
   screen_waveforms_begin(bank, selected_slot, start);
   while (!screen_waveforms_step(time_us_32(), start + 250000u)) {
 #ifdef INCLUDE_MIDI
+#if CORE_MIDI_TRANSPORT
+    midi_poll_foreground();
+#else
     if (tud_inited()) tud_task();
+#endif
 #endif
   }
 }
@@ -256,11 +261,14 @@ void screen_boot_message(const char *message) {
   }
   notice = "WAVEFORM UNAVAILABLE";
 }
+static bool drawing_frame;
+static unsigned drawing_row;
 void screen_service(uint32_t now) {
   if (!enabled) return;
   if (!st7789_poll()) ++screen_status.transfers_failed;
   if (st7789_busy()) return;
   if (framebuffer && peaks) {
+    if (!drawing_frame) {
     if ((int32_t)(now - next_frame) < 0) return;
     if (!read_snapshot(&frame)) { ++screen_status.snapshot_misses; return; }
     next_frame = now + 33333u;
@@ -325,10 +333,19 @@ void screen_service(uint32_t now) {
           if (peaks[frame.slot][bin] > peak) peak = peaks[frame.slot][bin];
       heights[x] = (peak * WAVE_AMPLITUDE + 127) / 255;
     }
+    drawing_frame=true;
+    drawing_row=0;
+    screen_status.render_us=0;
+    }
+    midi_poll_foreground();
     uint32_t started = time_us_32();
-    for (unsigned y = 0; y < ST7789_HEIGHT; ++y)
-      rgb_row(y, framebuffer + y * ST7789_ROW_BYTES);
-    screen_status.render_us = time_us_32() - started;
+    unsigned limit=drawing_row+8;
+    if(limit>ST7789_HEIGHT)limit=ST7789_HEIGHT;
+    for (; drawing_row < limit; ++drawing_row)
+      rgb_row(drawing_row, framebuffer + drawing_row * ST7789_ROW_BYTES);
+    screen_status.render_us += time_us_32() - started;
+    if(drawing_row<ST7789_HEIGHT)return;
+    drawing_frame=false;
     if (screen_status.render_us > screen_status.maximum_render_us)
       screen_status.maximum_render_us = screen_status.render_us;
     if (!st7789_submit_rows(0, ST7789_HEIGHT, framebuffer)) {
