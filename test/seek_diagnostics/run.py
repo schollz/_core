@@ -40,7 +40,7 @@ with tempfile.TemporaryDirectory() as directory:
                     "-o", str(trace_object)], cwd=root, check=True)
     subprocess.run(["c++", "-std=c++17", "-Wall", "-Wextra", "-Werror",
                     "-fsanitize=address,undefined", "-g", "-DSEEK_DIAGNOSTICS=1",
-                    "-Itest/seek_diagnostics/stubs", "-Ilib/my_pico_audio/include", "-Ilib",
+                    "-Itest/seek_diagnostics/stubs", "-isystem", "lib/my_pico_audio/include", "-Ilib",
                     "test/seek_diagnostics/test_audio_trace.cpp", str(trace_object),
                     "-o", str(output)], cwd=root, check=True)
     subprocess.run([str(output)], check=True)

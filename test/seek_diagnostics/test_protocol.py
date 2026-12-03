@@ -12,7 +12,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
-from zeptocore_debug_protocol import DeviceReader, DiagnosticError, decode_domain, decode_layout, ElfImage, MAGIC, words
+from zeptocore_debug_protocol import DeviceReader, DiagnosticError, decode_domain, decode_layout, ElfImage, MAGIC, words, OpenOcdRpc
 from zeptocore_debug import percentile_range, summarize
 from zeptocore_debug_server import DebugService, RequestHandler
 
@@ -67,6 +67,20 @@ class FakeRpc:
 
 
 class ProtocolTests(unittest.TestCase):
+    def test_running_checks_both_selected_cores_without_halting(self):
+        from unittest.mock import patch, Mock
+        for target, names in [("rp2040", ("rp2040.core0", "rp2040.core1")),
+                              ("rp2350", ("rp2350.cm0", "rp2350.cm1"))]:
+            with patch("socket.create_connection"):
+                rpc = OpenOcdRpc(0, target=target)
+            rpc.command = Mock(side_effect=["", "running", "", "running"])
+            self.assertEqual(rpc.running(), ["running", "running"])
+            self.assertEqual([call.args[0] for call in rpc.command.call_args_list],
+                             [f"{name} {op}" for name in names for op in ("arp_poll", "curstate")])
+            rpc.command = Mock(side_effect=["", "running", "", "halted"])
+            with self.assertRaises(DiagnosticError):
+                rpc.running()
+
     def test_metadata_status_is_optional_bounded_and_read_only(self):
         elf, rpc = FakeElf(), FakeRpc()
         reader = DeviceReader(elf, rpc)

@@ -5,7 +5,7 @@
 #include <limits.h>
 #include <string.h>
 
-#if defined(SEEK_DIAGNOSTICS) && SEEK_DIAGNOSTICS
+#if defined(SEEK_DIAGNOSTICS) && SEEK_DIAGNOSTICS && defined(PICO_ON_DEVICE) && PICO_ON_DEVICE
 #define ZD_RAM __attribute__((section(".time_critical.seek_diagnostics")))
 #else
 #define ZD_RAM

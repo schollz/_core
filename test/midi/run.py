@@ -6,6 +6,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 configurations = {
+    "zeptocore_transport": ["-DINCLUDE_ZEPTOCORE=1", "-DINCLUDE_MIDI=1", "-DCORE_MIDI_TRANSPORT=1", "-DEXPECT_NOTE_KEY=1"],
     "zeptocore": ["-DINCLUDE_ZEPTOCORE=1", "-DEXPECT_NOTE_KEY=1"],
     "zeptocore_midi_default": ["-DINCLUDE_ZEPTOCORE=1", "-DINCLUDE_MIDI=1", "-DEXPECT_NOTE_KEY=1"],
     "zeptocore_midi_off": ["-DINCLUDE_ZEPTOCORE=1", "-DINCLUDE_MIDI=1", "-DZEPTOCORE_VISUALIZER=0", "-DEXPECT_NOTE_KEY=1"],
@@ -26,6 +27,41 @@ for device in ("ectocore", "ezeptocore"):
     configurations[f"{device}_telemetry"] = definitions + ["-DINCLUDE_MIDI=1", "-DZV_HOST_TEST=1", "-DZEPTOCORE_VISUALIZER=1"]
 
 with tempfile.TemporaryDirectory() as directory:
+    init_source = (root / "lib/core_midi.c").read_text().split("bool core_midi_init(void)", 1)[1].split("#else", 1)[0]
+    (Path(directory) / "transport_init_under_test.h").write_text("bool core_midi_init(void)"+init_source)
+    init = str(Path(directory) / "transport-init")
+    subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-Wall", "-Wextra", "-Werror",
+                    "-fsanitize=address,undefined", f"-I{directory}", "test/midi/test_transport_init.c", "-o", init],
+                   cwd=root, check=True)
+    subprocess.run([init], check=True)
+    timing_source = (root / "lib/midicallback.h").read_text().split("// Comparator function for qsort", 1)[1].rsplit("#endif", 1)[0]
+    (Path(directory) / "timing_under_test.h").write_text(timing_source)
+    timing = str(Path(directory) / "timing")
+    subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-Wall", "-Wextra", "-Werror",
+                    "-fsanitize=address,undefined", f"-I{directory}", "test/midi/test_timing.c", "-lm", "-o", timing],
+                   cwd=root, check=True)
+    subprocess.run([timing], check=True)
+    transport = str(Path(directory) / "transport")
+    subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O1", "-g", "-Wall", "-Wextra", "-Werror",
+                    "-fsanitize=address,undefined", "-Itest/midi", "-Ilib", "test/midi/test_transport.c", "-o", transport],
+                   cwd=root, check=True)
+    subprocess.run([transport], check=True)
+    midi_out = str(Path(directory) / "midi-out")
+    subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O1", "-g", "-Wall", "-Wextra", "-Werror",
+                    "-fsanitize=address,undefined", "-Itest/midi", "-Ilib", "test/midi/test_midi_out.c", "-o", midi_out],
+                   cwd=root, check=True)
+    subprocess.run([midi_out], check=True)
+    foreground_source = (root / "lib/zeptocore.h").read_text().split("static bool midi_dispatch_ready;", 1)[1].split("\n#endif\n#ifdef INCLUDE_SSD1306", 1)[0]
+    (Path(directory) / "foreground_under_test.h").write_text("static bool midi_dispatch_ready;" + foreground_source)
+    foreground = str(Path(directory) / "foreground")
+    subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O1", "-g", "-Wall", "-Wextra", "-Werror",
+                    "-fsanitize=address,undefined", "-Itest/midi", "-Ilib", f"-I{directory}",
+                    "test/midi/test_foreground.c", "-o", foreground], cwd=root, check=True)
+    subprocess.run([foreground], check=True)
+    subprocess.run([os.environ.get("CC", "cc"), "-std=c11", "-O1", "-g", "-Wall", "-Wextra", "-Werror",
+                    "-DSEEK_DIAGNOSTICS=1", "-fsanitize=address,undefined", "-Itest/midi", "-Ilib", f"-I{directory}",
+                    "test/midi/test_foreground.c", "-o", foreground], cwd=root, check=True)
+    subprocess.run([foreground], check=True)
     serial = (root / "lib/onewiremidi.h").read_text().split("typedef struct midi_message", 1)[1]
     (Path(directory) / "serial_decoder.h").write_text("typedef struct midi_message" + serial)
     for name in ("settings", "serial"):
@@ -85,3 +121,6 @@ with tempfile.TemporaryDirectory() as directory:
     print("Visualizer default/OFF/ON and invalid-target checks passed")
 
 subprocess.run([sys.executable, "test/midi/test_bootloader.py"], cwd=root, check=True)
+
+subprocess.run([sys.executable, "test/midi/test_usb_overlay.py"], cwd=root, check=True)
+subprocess.run([sys.executable, "test/midi/test_hardware_driver.py"], cwd=root, check=True)

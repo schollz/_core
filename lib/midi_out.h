@@ -1,6 +1,7 @@
 
 #ifndef MIDIOUT_LIB
 #define MIDIOUT_LIB 1
+#include "midi_backend.h"
 
 typedef struct MidiOut {
   uint8_t channel : 7;
@@ -8,6 +9,8 @@ typedef struct MidiOut {
   int8_t last;
   int8_t last_cc_value;
   int8_t last_cc_ch;
+  uint8_t last_cc_channel;
+  core_midi_tx_state cc_state;
 } MidiOut;
 
 MidiOut *MidiOut_malloc(uint8_t channel, bool monophonic) {
@@ -17,34 +20,41 @@ MidiOut *MidiOut_malloc(uint8_t channel, bool monophonic) {
   self->last = -1;
   self->last_cc_value = -1;
   self->last_cc_ch = -1;
+  self->last_cc_channel = channel & 15;
+  self->cc_state = midi_backend_channel_state(channel);
   return self;
 }
 
 void MidiOut_free(MidiOut *self) { free(self); }
 
 void MidiOut_on(MidiOut *self, uint8_t note, uint8_t velocity) {
-  if (self->monophonic && self->last != -1) {
-    tud_midi_n_stream_write(
-        0, 0, (uint8_t[3]){0x80 | (self->channel & 0x0F), self->last, 0}, 3);
-  }
-  tud_midi_n_stream_write(
-      0, 0, (uint8_t[3]){0x90 | (self->channel & 0x0F), note, velocity}, 3);
-  self->last = note;
+  if (self->monophonic && self->last != -1 &&
+      !midi_backend_write((uint8_t[]){0x80 | (self->channel & 15), self->last, 0}, 3))
+    return;
+  if (midi_backend_write((uint8_t[]){0x90 | (self->channel & 15), note, velocity}, 3))
+    self->last = note;
 }
 
 void MidiOut_cc(MidiOut *self, uint8_t cc, uint8_t value) {
+  core_midi_tx_state state = midi_backend_channel_state(self->channel);
+  if (state.session != self->cc_state.session ||
+      state.generation != self->cc_state.generation ||
+      self->last_cc_channel != (self->channel & 15))
+    self->last_cc_ch = -1;
   if (self->last_cc_ch == cc && self->last_cc_value == value) {
     return;
   }
-  tud_midi_n_stream_write(
-      0, 0, (uint8_t[3]){0xB0 | (self->channel & 0x0F), cc, value}, 3);
+  if (!midi_backend_write((uint8_t[]){0xb0 | (self->channel & 15), cc, value}, 3))
+    return;
   self->last_cc_ch = cc;
   self->last_cc_value = value;
+  self->last_cc_channel = self->channel & 15;
+  self->cc_state = state;
 }
 
 void MidiOut_off(MidiOut *self, uint8_t note) {
-  tud_midi_n_stream_write(
-      0, 0, (uint8_t[3]){0x80 | (self->channel & 0x0F), note, 0}, 3);
+  if (!midi_backend_write((uint8_t[]){0x80 | (self->channel & 15), note, 0}, 3))
+    return;
   if (self->last == note) {
     self->last = -1;
   }

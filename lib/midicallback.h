@@ -269,6 +269,10 @@ int findMedian(int arr[], uint8_t size) {
 }
 
 void midi_timing() {
+  uint32_t now_time = time_us_32();
+#if CORE_MIDI_TRANSPORT
+  if(midi_usb_timing_active) now_time=midi_usb_timing_us;
+#endif
   midi_timing_count++;
   if (midi_timing_count % (24 * MIDI_RESET_EVERY_BEAT) == 0) {
     // reset
@@ -276,13 +280,13 @@ void midi_timing() {
   }
   if (midi_timing_count % (midi_timing_modulus / MIDI_CLOCK_MULTIPLIER) == 0) {
     // soft sync
-    clock_in_do_update();
+    clock_in_do_update_at(now_time);
   }
-  uint32_t now_time = time_us_32();
   if (midi_last_time > 0) {
     midi_delta_sum += now_time - midi_last_time;
     midi_delta_count++;
     if (midi_delta_count == MIDI_DELTA_COUNT_MAX) {
+      if (midi_delta_sum > 0) {
       midi_bpm_detect[midi_bpm_detect_i] =
           (int)round(1250000.0 * MIDI_CLOCK_MULTIPLIER * MIDI_DELTA_COUNT_MAX /
                      (float)(midi_delta_sum));
@@ -299,6 +303,7 @@ void midi_timing() {
       //   if (bpm_input - 7 != bpm_set) {
       //     // set bpm
       //   }
+      }
       midi_delta_count = 0;
       midi_delta_sum = 0;
     }
