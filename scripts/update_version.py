@@ -7,6 +7,7 @@ import subprocess
 from pathlib import Path
 
 from release_target import version_parts
+import zeptoviz
 
 ROOT = Path(__file__).resolve().parents[1]
 CURRENT_PATHS = (
@@ -22,10 +23,24 @@ HISTORICAL_PATHS = {
 }
 RACK_START = '<!-- rack-downloads:start -->'
 RACK_END = '<!-- rack-downloads:end -->'
+ZEPTOVIZ_START = '<!-- zeptoviz-downloads:start -->'
+ZEPTOVIZ_END = '<!-- zeptoviz-downloads:end -->'
 RACK_PLATFORMS = (
     ('macOS (Apple Silicon)', 'mac-arm64'), ('macOS (Intel)', 'mac-x64'),
     ('Windows (x64)', 'win-x64'), ('Linux (x86_64)', 'lin-x64'),
 )
+
+
+def zeptoviz_downloads(version):
+    tag = 'v' + version
+    base = f'https://github.com/schollz/_core/releases/download/{tag}'
+    headers = ['Colorway', *(variant.label for variant in zeptoviz.VARIANTS)]
+    rows = [ZEPTOVIZ_START, '| ' + ' | '.join(headers) + ' |', '| --- ' * len(headers) + '|']
+    for color in zeptoviz.COLORWAYS:
+        links = [f'[{tag} UF2]({base}/{variant.filename(tag, color)})'
+                 for variant in zeptoviz.VARIANTS]
+        rows.append(f'| {color.title()} | ' + ' | '.join(links) + ' |')
+    return '\n'.join([*rows, ZEPTOVIZ_END])
 
 
 def rack_downloads(root, version, plugin=None):
@@ -78,11 +93,16 @@ def planned_updates(root, version):
             raise ValueError(f'{path} has no current-version reference ({old})')
         updates[path] = pattern.sub(version, text)
     readme = updates['README.md']
-    if readme.count(RACK_START) != 1 or readme.count(RACK_END) != 1:
-        raise ValueError('README must contain one marked Rack downloads table')
-    before, rest = readme.split(RACK_START)
-    _, after = rest.split(RACK_END)
-    updates['README.md'] = before + rack_downloads(root, version, plugin) + after
+    for name, start, end, table in (
+        ('Rack', RACK_START, RACK_END, rack_downloads(root, version, plugin)),
+        ('ZeptoViz', ZEPTOVIZ_START, ZEPTOVIZ_END, zeptoviz_downloads(version)),
+    ):
+        if readme.count(start) != 1 or readme.count(end) != 1 or readme.index(end) < readme.index(start):
+            raise ValueError(f'README must contain one marked {name} downloads table')
+        before, rest = readme.split(start)
+        _, after = rest.split(end)
+        readme = before + table + after
+    updates['README.md'] = readme
     tracked = subprocess.check_output(['git', 'ls-files', '-z'], cwd=root).decode().split('\0')
     missed = []
     for path in tracked:

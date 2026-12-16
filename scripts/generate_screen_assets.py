@@ -34,11 +34,15 @@ for name, filename, size, width, height, chars in [
         draw.text(xy, chr(ch), font=font, fill=255)
         output.append('  {' + ','.join(str(x) for x in im.tobytes()) + '},')
     output.append('};')
-# One purple hue, from black through the brightest foreground. Quantize once
-# here so RGB565 conversion in the frame loop is a table lookup.
+# Both builds use one RGB565 lookup per pixel. Compile in only the selected ramp.
 output.append('static const uint16_t screen_palette[256] = {')
+output.append('#if ZEPTOCORE_SCREEN_NOCHE')
+output.append(','.join(str(((v >> 3) << 11) | ((v >> 2) << 5) | (v >> 3))
+                       for v in range(256)))
+output.append('#else')
 output.append(','.join(str(((v * 24 // 255) << 11) | ((v * 33 // 255) << 5) |
                           (v * 31 // 255)) for v in range(256)))
+output.append('#endif')
 output.append('};')
 output.append('#endif')
 (root / 'lib/screen_assets.h').write_text('\n'.join(output) + '\n')

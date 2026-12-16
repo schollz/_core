@@ -1,9 +1,16 @@
-include(${CMAKE_CURRENT_LIST_DIR}/zeptocore_compile_definitions.cmake)
+option(ZEPTOCORE_SCREEN_LOW_LATENCY "Use the 256-frame Zeptocore audio buffer" OFF)
+option(ZEPTOCORE_SCREEN_NOCHE "Use the grayscale ZeptoViz display palette" OFF)
+if(ZEPTOCORE_SCREEN_LOW_LATENCY)
+    include(${CMAKE_CURRENT_LIST_DIR}/zeptocore_compile_definitions_256.cmake)
+else()
+    include(${CMAKE_CURRENT_LIST_DIR}/zeptocore_compile_definitions.cmake)
+endif()
 get_target_property(SCREEN_DEFINITIONS ${PROJECT_NAME} COMPILE_DEFINITIONS)
 list(FILTER SCREEN_DEFINITIONS EXCLUDE REGEX "^(DO_OVERCLOCK|LED_3_GPIO|PICO_CORE1_STACK_SIZE)(=|$)")
 set_property(TARGET ${PROJECT_NAME} PROPERTY COMPILE_DEFINITIONS ${SCREEN_DEFINITIONS})
 target_compile_definitions(${PROJECT_NAME} PRIVATE
     ZEPTOCORE_RP2354B=1
+    ZEPTOCORE_SCREEN_NOCHE=$<BOOL:${ZEPTOCORE_SCREEN_NOCHE}>
     ZEPTOCORE_ADC_BASE=40
     LED_3_GPIO=43
     PICO_STACK_SIZE=0x1000

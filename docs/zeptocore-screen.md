@@ -1,6 +1,19 @@
-# RP2354B Zeptocore with screen
+# ZeptoViz (RP2354B Zeptocore with screen)
 
-`make zeptocore-screen` builds full Zeptocore firmware for the custom RP2354B
+Choose a colorway and a firmware build. Each command builds a UF2 in the
+repository root without flashing a device.
+
+| Colorway | Normal (441 frames) | Low latency (256 frames) | Visualizer (441 frames) |
+| --- | --- | --- | --- |
+| Aubergine | `make zeptoviz-aubergine` | `make zeptoviz-aubergine_256` | `make zeptoviz-aubergine ZEPTOCORE_VISUALIZER=ON` |
+| Noche | `make zeptoviz-noche` | `make zeptoviz-noche_256` | `make zeptoviz-noche ZEPTOCORE_VISUALIZER=ON` |
+
+The UF2 name matches the Make target, with `_visualizer` appended for USB
+telemetry. Each build uses its own `build-<name>/` directory. The onboard
+display runs in every build. Visualizer adds USB MIDI telemetry for the
+external visualizer. Low latency leaves less processing time for effects.
+
+`make zeptocore-screen` remains the normal Aubergine build for the custom RP2354B
 carrier documented in `~/Documents/weact-rp2350`. Output is
 `zeptocore-screen.uf2`; the ELF and map are in
 `build-zeptocore-rp2350-screen/`. This target uses the local Pico SDK 2.3.1
@@ -30,8 +43,9 @@ with MADCTL `0xb0`.
 The screen adapts the native JUCE visualizer's layout: bank/sample header,
 corner brackets, a dim waveform with a brighter active slice, plain source
 playhead, and a four-column/five-row effects glyph grid. Slice count and BPM
-sit below the scope, followed by transport/direction status. All foreground
-uses shades of purple on black. The playhead has no diamond marker. Active
+sit below the scope, followed by transport/direction status. Aubergine uses
+shades of purple on black. Noche uses gray and white on black. The same palette
+applies to startup, card errors and playback. The playhead has no diamond marker. Active
 effects brighten and briefly gain an outline. The spectrum panel is omitted;
 the existing card metadata remains compatible. A missing or rejected waveform shows
 **WAVEFORM UNAVAILABLE** while audio remains usable. Startup shows

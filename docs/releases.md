@@ -15,6 +15,11 @@ links in that same commit. It publishes firmware first, then builds and uploads
 the Windows sample manager and Rack plugin in parallel. The run summary records
 the tag, exact source SHA, release link, and each build's result. Copy the tag and SHA for your manual builds.
 
+The firmware job builds six ZeptoViz UF2s. Aubergine and Noche each have
+normal, low-latency and USB visualizer builds. The version updater generates
+the README download table from the same variants in `scripts/zeptoviz.py`.
+Keep the `zeptoviz-downloads` markers around the table when editing the README.
+
 `VERSION` holds the current firmware/sample-manager release version. Versions
 must increase, use three integer components without leading zeros, and keep
 each component at most 255. Rack keeps its own `2.x` compatibility version:
