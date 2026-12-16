@@ -62,13 +62,16 @@ test('pageviews and desktop links use anonymous paths and fixed labels', () => {
         const { app, events, window } = workspace(main);
         window.umami.track();
         assert.deepEqual(events[0], { url: main ? '/tool' : '/workspace', referrer: '', title: 'Sample Manager' });
-        for (const [, platform, arch] of html.matchAll(/@click="trackDesktopDownload\('([^']+)', '([^']+)'\)"/g)) {
-            app.trackDesktopDownload(platform, arch);
+        for (const [, platform, architecture] of html.matchAll(/data-platform="([^"]+)" data-architecture="([^"]+)"/g)) {
+            app.trackDesktopDownload({ platform, architecture }, 'footer');
         }
         assert.deepEqual(events.slice(1).map(e => [e.name, e.data.platform, e.data.architecture]), [
             ['desktop-download', 'macos', 'arm64'], ['desktop-download', 'macos', 'x86_64'],
             ['desktop-download', 'windows', 'x64'], ['desktop-download', 'linux', 'x86_64'],
         ]);
+        assert.ok(events.slice(1).every(e => e.data.source === 'footer'));
+        app.trackDesktopDownload({ platform: 'windows', architecture: 'x64', href: '/private' }, 'modal');
+        assert.deepEqual(events.at(-1).data, { platform: 'windows', architecture: 'x64', source: 'modal' });
         assert.doesNotMatch(JSON.stringify(events), /private/);
     }
 });
@@ -136,6 +139,11 @@ test('only a confirmed workspace copy counts and redirects', () => {
 
 test('ZIP metrics reflect the submitted banks and require a successful response', async () => {
     const { context, app, events, downloads } = workspace();
+    let invitations = 0;
+    app.offerDesktopManager = () => {
+        assert.equal(app.uploading, false);
+        invitations++;
+    };
     const success = context.fetch;
     for (const response of [new Response('error', { status: 500 }), new Response('html'),
         new Response('', { headers: { 'Content-Type': 'application/zip' } })]) {
@@ -145,6 +153,7 @@ test('ZIP metrics reflect the submitted banks and require a successful response'
     }
     assert.deepEqual(events, []);
     assert.deepEqual(downloads, []);
+    assert.equal(invitations, 0);
     context.fetch = success;
     app.banks[0].files.push(sample, sample);
     app.banks[3].files.push(sample);
@@ -153,6 +162,7 @@ test('ZIP metrics reflect the submitted banks and require a successful response'
     await pending;
     await app.submitForm(true);
     assert.equal(downloads.length, 2);
+    assert.equal(invitations, 1);
     assert.deepEqual(events.map(e => [e.name, e.data]), [
         ['manager-used', { action: 'export' }],
         ['samples-exported', { sampleCount: 3, bankCount: 2 }],
@@ -197,4 +207,78 @@ test('missing, throwing, or rejecting trackers never prevent manager actions', a
         await app.submitForm(true);
         assert.equal(downloads.length, 1);
     }
+});
+
+test('desktop downloads only recommend a compatible build', async () => {
+    const { context } = workspace();
+    const detect = context.desktopDownloadTarget;
+    const hints = (platform, architecture, bitness = '64') => ({
+        userAgentData: { platform, getHighEntropyValues: async () => ({ architecture, bitness }) },
+    });
+    assert.equal(await detect(hints('macOS', 'arm')), 'macos-arm64');
+    assert.equal(await detect(hints('macOS', 'x86')), 'macos-x86_64');
+    assert.equal(await detect(hints('Windows', 'x86')), 'windows-x64');
+    assert.equal(await detect(hints('Linux', 'x86')), 'linux-x86_64');
+    assert.equal(await detect({ platform: 'Win32', userAgent: 'Windows NT 10.0; Win64; x64' }), 'windows-x64');
+    assert.equal(await detect({ platform: 'Linux x86_64' }), 'linux-x86_64');
+    const mac = { platform: 'MacIntel', userAgent: 'Macintosh; Intel Mac OS X' };
+    assert.equal(await detect(mac), 'macos');
+    assert.equal(await detect({ ...mac, userAgentData: { getHighEntropyValues: async () => { throw Error(); } } }), 'macos');
+    for (const device of [{ ...mac, maxTouchPoints: 5 }, { platform: 'Linux x86_64', userAgent: 'Android' },
+        hints('Linux', 'arm'), hints('Windows', 'x86', '32'), { platform: 'iPhone' }, {}]) {
+        assert.equal(await detect(device), '');
+    }
+});
+
+test('workspace and export prompts share three days of quiet and stop after a download', async () => {
+    const { app, context } = workspace();
+    let now = Date.now();
+    const store = new Map();
+    context.Date = { now: () => now };
+    context.localStorage = { getItem: key => store.get(key), setItem: (key, value) => store.set(key, value) };
+    context.navigator = { platform: 'Linux x86_64' };
+    const banner = { offsetHeight: 60 };
+    context.document.getElementById = () => banner;
+    context.document.querySelectorAll = () => [{ href: '/desktop', dataset: { platform: 'linux', architecture: 'x86_64' } }];
+    context.document.querySelector = () => null;
+    app.$nextTick = async () => {};
+    let shown = 0;
+    app.$refs = { desktopInvite: { dataset: { autoInvite: 'true' }, showModal() { shown++; }, close() {} } };
+    await app.prepareDesktopDownloads();
+    assert.equal(app.desktopBuilds[0].href, '/desktop');
+    assert.equal(app.desktopTarget, 'linux-x86_64');
+    assert.equal(shown, 0);
+    await app.offerDesktopManager();
+    banner.offsetHeight = 0;
+    for (const field of ['activeUploads', 'processing', 'playingSample', 'selectedFile', 'isAudioDragOver']) {
+        const original = app[field];
+        app[field] = field === 'selectedFile' ? 0 : true;
+        await app.offerDesktopManager();
+        app[field] = original;
+    }
+    assert.equal(shown, 0);
+    await app.offerDesktopManager();
+    assert.equal(shown, 1);
+    app.dismissDesktopInvite();
+    now += 72 * 60 * 60 * 1000 - 1;
+    await app.offerDesktopManager();
+    assert.equal(shown, 1);
+    now++;
+    await app.offerDesktopManager();
+    assert.equal(shown, 2);
+    delete app.$refs.desktopInvite.dataset.autoInvite;
+    store.clear();
+    await app.offerDesktopManager();
+    assert.equal(shown, 2);
+    await app.offerDesktopManager({ preview: true });
+    assert.equal(shown, 3);
+    app.dismissDesktopInvite();
+    assert.equal(store.size, 0);
+    app.$refs.desktopInvite.dataset.autoInvite = 'true';
+    app.trackDesktopDownload(app.desktopBuilds[0], 'modal');
+    now += 100 * 24 * 60 * 60 * 1000;
+    await app.offerDesktopManager();
+    delete context.localStorage;
+    await app.offerDesktopManager();
+    assert.equal(shown, 3);
 });

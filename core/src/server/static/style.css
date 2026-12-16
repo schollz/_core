@@ -47,6 +47,108 @@ body {
     background: rgba(0, 0, 0, 0.7);
 }
 
+#desktop-invite {
+    --invite-accent: #473690;
+    font-size-adjust: none;
+    width: min(27rem, 90vw);
+    max-height: 90vh;
+    padding: 0;
+    border: 1px solid var(--header-footer-background);
+    border-radius: 1.5rem;
+    background: var(--background-color);
+    box-shadow: 0 16px 64px #12102b33;
+    text-align: center;
+    color: #211f2d;
+}
+
+@supports (color: color-mix(in srgb, red, blue)) {
+    #desktop-invite {
+        --invite-accent: color-mix(in srgb, var(--other-color) 78%, black);
+    }
+}
+
+#desktop-invite::backdrop {
+    background: #100e235c;
+}
+
+.invite-content {
+    padding: 2rem clamp(1rem, 5vw, 2rem) 1.25rem;
+    font-size: 0.875rem;
+    line-height: 1.6;
+}
+
+#invite-title {
+    font-size: 1.3rem;
+    line-height: 1.35;
+    margin: 0.6rem 0;
+    text-wrap: balance;
+    outline: none;
+}
+
+.invite-content p {
+    margin: 0 0 1.25rem;
+    text-wrap: pretty;
+}
+
+.invite-tip {
+    font-size: 0.8rem;
+}
+
+.invite-content button,
+.invite-content summary,
+.invite-content a {
+    margin: 0;
+    font: inherit;
+    color: var(--invite-accent);
+    background: transparent;
+    cursor: pointer;
+    padding: 0.6rem;
+    border-radius: 0.65rem;
+}
+
+.invite-content .invite-close {
+    position: absolute;
+    right: 0.5rem;
+    top: 0.5rem;
+    width: 2.75rem;
+    height: 2.75rem;
+    font: 1.6rem/1 sans-serif;
+}
+
+.invite-options {
+    display: grid;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.invite-content .invite-primary {
+    color: white;
+    background: var(--invite-accent);
+    font-weight: bold;
+    padding: 0.85rem 0.6rem;
+    text-wrap: balance;
+}
+
+.invite-content :is(button, a, summary):hover {
+    background: var(--hover-color-light);
+    text-decoration: underline;
+}
+
+.invite-content .invite-primary:hover {
+    background: #211f2d;
+}
+
+.invite-content :is(button, a, summary):focus-visible {
+    outline: 2px solid var(--invite-accent);
+    outline-offset: 2px;
+}
+
+.invite-content .invite-continue {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+}
+
 #app {
     display: flex;
     flex-direction: column;

@@ -213,7 +213,7 @@
             }
         }
     </style>
-    <link rel="stylesheet" href="/static/style.css?v=sample-manager-downloads-compact">
+    <link rel="stylesheet" href="/static/style.css?v=desktop-invite-1">
     <link rel="stylesheet" href="/static/all.min.css">
     <link rel="stylesheet" href="/static/jquery-ui.css">
     <style>
@@ -243,6 +243,41 @@
 
     <div id="fadeCircle"></div>
     <div id="app" v-cloak :class="{ready:isReady}">
+        [[ if .IsUpload ]]
+        <dialog id="desktop-invite" ref="desktopInvite" aria-labelledby="invite-title" aria-describedby="invite-description"
+            [[ if .Hosted ]]data-auto-invite="true"[[ end ]]
+            @cancel.prevent="dismissDesktopInvite()" @click.self="dismissDesktopInvite()" @dragover.prevent.stop @drop.prevent.stop>
+            <div class="invite-content">
+                <button type="button" class="invite-close" aria-label="Close" @click="dismissDesktopInvite()">×</button>
+                <img src="/static/icon-192.png" width="56" height="56" alt="">
+                <h2 id="invite-title" tabindex="-1" autofocus>Try the offline sample manager!</h2>
+                <p id="invite-description">It’s easier to manage your samples on your computer.
+                    Edit directly on your SD card, even offline, and skip the ZIP downloads.</p>
+                <div v-if="!desktopBuilds.length" class="invite-options">
+                    <a class="invite-primary" href="https://github.com/schollz/_core#_core-sample-manager-and-visualizer"
+                        rel="noreferrer" target="_blank">View all desktop downloads</a>
+                </div>
+                <p v-if="desktopTarget === 'macos'" class="invite-tip">Check Apple menu → About This Mac.
+                    Choose Apple Silicon for an Apple chip or Intel for an Intel processor.</p>
+                <div class="invite-options" v-if="recommendedBuilds.length">
+                    <a v-for="build in recommendedBuilds" :key="build.href" :href="build.href"
+                        class="invite-primary" rel="noreferrer" target="_blank" @click="trackDesktopDownload(build, 'modal')">
+                        <i class="fa-solid fa-download" aria-hidden="true"></i> Download for {{ build.label }}
+                    </a>
+                </div>
+                <details v-if="otherBuilds.length">
+                    <summary :class="{ 'invite-primary': !recommendedBuilds.length }">
+                        {{ recommendedBuilds.length ? 'Other platforms' : 'View all desktop downloads' }}
+                    </summary>
+                    <div class="invite-options">
+                        <a v-for="build in otherBuilds" :key="build.href" :href="build.href"
+                            rel="noreferrer" target="_blank" @click="trackDesktopDownload(build, 'modal')">{{ build.label }}</a>
+                    </div>
+                </details>
+                <button type="button" class="invite-continue" @click="dismissDesktopInvite()">Continue online</button>
+            </div>
+        </dialog>
+        [[ end ]]
         <div id=" dialog2" title="console">
             <div id="scrollable-content" style="overflow-y:auto;">
                 <p id="consoleprint"></p>
@@ -1088,16 +1123,9 @@
                             information to the site owners.</p>
 
                         <h2>Use of Cookies on Our Website</h2>
-                        <p>We use cookies exclusively for navigation purposes. This
-                            means
-                            that
-                            the
-                            cookies are essential to help you move around our website and use its features,
-                            such as
-                            accessing secure areas of the site. Without these cookies, some services you
-                            have asked
-                            for,
-                            like navigation between pages, cannot be provided.</p>
+                        <p>We use cookies for navigation. Your browser also remembers when you dismiss the
+                            desktop app invitation so it stays hidden for three days. If you click a desktop
+                            download, the invitation stays hidden until you clear this site’s data.</p>
 
                         <h2>Your Consent</h2>
                         <p>By using our website, you hereby consent to our Cookie Policy and agree to its
@@ -1484,13 +1512,15 @@
             </form>
             [[ end ]]
             <div class="sample-manager-downloads" role="group" aria-label="Download the offline _core sample manager">
-                <a href="https://github.com/schollz/_core/releases/download/v8.1.0/_core-sample-manager-8.1.0-macos-arm64.zip"
-                    @click="trackDesktopDownload('macos', 'arm64')"
+                <a href="[[ or (index .Downloads "macos-arm64") "https://github.com/schollz/_core/releases/download/v8.1.0/_core-sample-manager-8.1.0-macos-arm64.zip" ]]" rel="noreferrer" target="_blank"
+                    data-platform="macos" data-architecture="arm64" data-label="macOS (Apple Silicon)"
+                    @click="trackDesktopDownload($event.currentTarget.dataset, 'footer')"
                     data-tippy-content="Click to download the offline sample manager for macOS 11+ (Apple Silicon)." aria-label="Download _core sample manager for macOS (Apple Silicon)">
                     <i class="fa-brands fa-apple" aria-hidden="true"></i>
                 </a>
-                <a href="https://github.com/schollz/_core/releases/download/v8.1.0/_core-sample-manager-8.1.0-macos-x86_64.zip"
-                    @click="trackDesktopDownload('macos', 'x86_64')"
+                <a href="[[ or (index .Downloads "macos-x86_64") "https://github.com/schollz/_core/releases/download/v8.1.0/_core-sample-manager-8.1.0-macos-x86_64.zip" ]]" rel="noreferrer" target="_blank"
+                    data-platform="macos" data-architecture="x86_64" data-label="macOS (Intel)"
+                    @click="trackDesktopDownload($event.currentTarget.dataset, 'footer')"
                     data-tippy-content="Click to download the offline sample manager for macOS 11+ (older Intel Macs)." aria-label="Download _core sample manager for macOS (Intel)">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
@@ -1500,13 +1530,15 @@
                         <path d="M8 16h.01" stroke-width="2.5" />
                     </svg>
                 </a>
-                <a href="https://github.com/schollz/_core/releases/download/v8.1.0/_core-sample-manager-8.1.0-windows-x64.zip"
-                    @click="trackDesktopDownload('windows', 'x64')"
+                <a href="[[ or (index .Downloads "windows-x64") "https://github.com/schollz/_core/releases/download/v8.1.0/_core-sample-manager-8.1.0-windows-x64.zip" ]]" rel="noreferrer" target="_blank"
+                    data-platform="windows" data-architecture="x64" data-label="Windows (x64)"
+                    @click="trackDesktopDownload($event.currentTarget.dataset, 'footer')"
                     data-tippy-content="Click to download the offline sample manager for Windows (x64)." aria-label="Download _core sample manager for Windows (x64)">
                     <i class="fa-brands fa-windows" aria-hidden="true"></i>
                 </a>
-                <a href="https://github.com/schollz/_core/releases/download/v8.1.0/_core-sample-manager-8.1.0-linux-x86_64.tar.gz"
-                    @click="trackDesktopDownload('linux', 'x86_64')"
+                <a href="[[ or (index .Downloads "linux-x86_64") "https://github.com/schollz/_core/releases/download/v8.1.0/_core-sample-manager-8.1.0-linux-x86_64.tar.gz" ]]" rel="noreferrer" target="_blank"
+                    data-platform="linux" data-architecture="x86_64" data-label="Linux (x86_64)"
+                    @click="trackDesktopDownload($event.currentTarget.dataset, 'footer')"
                     data-tippy-content="Click to download the offline sample manager for Linux (x86_64)." aria-label="Download _core sample manager for Linux (x86_64)">
                     <i class="fa-brands fa-linux" aria-hidden="true"></i>
                 </a>
@@ -1612,7 +1644,7 @@
         window.initialLatestVersion = "[[ .LatestVersion ]]";
     </script>
     <script src="/static/core-midi.js"></script>
-    <script src="/static/app.js?v=manager-analytics-1"></script>
+    <script src="/static/app.js?v=desktop-invite-3"></script>
     <script>
         $(function () {
             $("#dialog2").dialog({
@@ -1663,7 +1695,12 @@
 
         window.addEventListener('DOMContentLoaded', function () {
 
-            let consent = localStorage.getItem('cookieConsent');
+            let consent = false;
+            try {
+                consent = localStorage.getItem('cookieConsent');
+            } catch {
+                // The editor still works when browser storage is disabled.
+            }
             if (!consent) {
                 const cookieConsentContainer = document.getElementById('cookieConsentContainer');
                 if (cookieConsentContainer) {
@@ -1674,13 +1711,19 @@
             const cookieConsentButton = document.getElementById('cookieConsentButton');
             if (cookieConsentButton) {
                 cookieConsentButton.onclick = function () {
-                    localStorage.setItem('cookieConsent', 'true');
+                    try {
+                        localStorage.setItem('cookieConsent', 'true');
+                    } catch {
+                        // Dismiss for this page only.
+                    }
                     const cookieConsentContainer = document.getElementById('cookieConsentContainer');
                     if (cookieConsentContainer) {
                         cookieConsentContainer.style.display = 'none';
                     }
+                    app.offerDesktopManager();
                 };
             }
+            if (consent) app.offerDesktopManager();
             const showDialogBtn = document.getElementById("show-dialog");
             if (showDialogBtn) {
                 showDialogBtn.addEventListener("click", () => {
