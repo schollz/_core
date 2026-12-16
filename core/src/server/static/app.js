@@ -13,6 +13,35 @@ var disconnectedTimeout = null;
 var ccolor, ccolor2, wavecolor, selected_color;
 var hasSavedToCookie = false;
 
+// These flags belong to the page, independent of WebSocket reconnects and saved state.
+let managerUsed = false;
+let sampleEdited = false;
+
+async function trackManagerEvent(name, data) {
+    try {
+        if (!window.managerBeforeSend) return;
+        // Only the event waits for a slow tracker. The manager starts at DOMContentLoaded.
+        if (!window.umami && document.readyState !== 'complete') {
+            await new Promise(resolve => window.addEventListener('load', resolve, { once: true }));
+        }
+        await window.umami?.track(name, data);
+    } catch {
+        // Analytics may be blocked. Never interrupt editing or downloads.
+    }
+}
+
+function trackManagerUse(action) {
+    if (managerUsed) return;
+    managerUsed = true;
+    trackManagerEvent('manager-used', { action });
+}
+
+function trackSampleEdit(category) {
+    if (sampleEdited) return;
+    sampleEdited = true;
+    trackManagerUse('edit');
+    trackManagerEvent('sample-edited', { category });
+}
 
 function validStartTempo(value) {
     return typeof value === 'string' && /^(?:[3-9][0-9]|[12][0-9]{2}|300)$/.test(value);
@@ -248,6 +277,11 @@ const socketMessageListener = (e) => {
         }
         // append data.file to bank
         app.banks[app.selectedBank].files.push(data.file);
+        if (data.merged) {
+            trackSampleEdit('merge');
+        } else {
+            trackManagerUse('import');
+        }
     } else if (data.action == "firmwareuploaded") {
         if (!data.success) {
             app.error_message = data.message;
@@ -265,7 +299,9 @@ const socketMessageListener = (e) => {
     } else if (data.action == "copyworkspace") {
         if (data.error != "") {
             app.error_message = data.error;
-        } else {
+        } else if (data.success) {
+            trackManagerUse('copy');
+            trackManagerEvent('workspace-copied');
             window.location = "/" + data.message;
         }
         console.log(data);
@@ -476,7 +512,7 @@ const socketCloseListener = (e) => {
     socket.onclose = socketCloseListener;
     socket.onerror = socketErrorListener;
 };
-window.addEventListener('load', (event) => {
+window.addEventListener('DOMContentLoaded', (event) => {
     // Load previousPages from cookies into the app
     app.previousPages = loadPreviousPages();
 });
@@ -642,6 +678,19 @@ app = new Vue({
         document.removeEventListener('dragleave', this.handlePageFileDragLeave);
     },
     methods: {
+        trackDesktopDownload(platform, architecture) {
+            trackManagerEvent('desktop-download', { platform, architecture });
+        },
+        trackControlEdit(event, category) {
+            const control = event.target;
+            if (!event.isTrusted || !control.validity?.valid || control.value === '') return;
+            if (control.id === 'startTempoBpm' && !validStartTempo(control.value)) return;
+            // Zoom, tool selection and the proposed slice count don't edit the sample.
+            if (category === 'sample' && !control.matches(
+                '#channels, #oneshot, #spliceplayback, #tempomatch, .numberDisplay, #variablesplices, #slicesPerBeat'
+            )) return;
+            trackSampleEdit(category);
+        },
         waveformClick(seconds) {
             console.log(`waveform clicked at ${seconds} (${this.regionClickBehavior})`);
             if (this.regionClickBehavior == "clickCreateKick") {
@@ -653,7 +702,10 @@ app = new Vue({
             }
         },
         syncTransient(lane, index, value) {
-            this.banks[this.selectedBank].files[this.selectedFile].Transients[lane][index] = value;
+            const transients = this.banks[this.selectedBank].files[this.selectedFile].Transients[lane];
+            const changed = transients[index] !== value;
+            transients[index] = value;
+            if (changed) trackSampleEdit('transients');
             if (socket != null) {
                 socket.send(JSON.stringify({
                     action: "settransient",
@@ -829,6 +881,7 @@ app = new Vue({
             this.$forceUpdate();
             // update state
             this.saveState();
+            trackSampleEdit('settings');
         },
         resetDevice() {
             midiResetDevice();
@@ -906,8 +959,10 @@ app = new Vue({
                 });
 
                 // Clear the sliceStart and sliceStop arrays in the selected file
+                const hadSlices = app.banks[app.selectedBank].files[app.selectedFile].SliceStart.length > 0;
                 app.banks[app.selectedBank].files[app.selectedFile].SliceStart = [];
                 app.banks[app.selectedBank].files[app.selectedFile].SliceStop = [];
+                if (hadSlices) trackSampleEdit('slices');
 
             }
         },
@@ -981,6 +1036,8 @@ app = new Vue({
                 totalBytesRequested += files[i].size;
             }
             console.log('totalBytesRequested', totalBytesRequested);
+            // File inputs are cleared immediately and other batches may start before onload.
+            const batch = { fileCount: files.length, sizeMB: Number((totalBytesRequested / 1_000_000).toFixed(3)) };
 
             if (fadeOutTimeout != null) {
                 clearTimeout(fadeOutTimeout);
@@ -1011,8 +1068,8 @@ app = new Vue({
                 }
             };
             xhr.onload = function () {
-                if (xhr.status === 200) {
-                    console.log('Upload successful:', JSON.parse(xhr.responseText).message);
+                if (xhr.status === 200 && xhr.response?.success) {
+                    trackManagerEvent('samples-uploaded', batch);
                 } else {
                     console.error('Error uploading files:', xhr.statusText);
                 }
@@ -1021,6 +1078,7 @@ app = new Vue({
                 console.error('Error during upload:', xhr.statusText);
             };
             xhr.open('POST', '/upload?id=' + randomID + "&place=" + window.location.pathname + "&dropaudiofilemode=" + app.dropaudiofilemode);
+            xhr.responseType = 'json';
             xhr.send(formData);
 
             return true;
@@ -1073,9 +1131,11 @@ app = new Vue({
             }
         },
         clearCurrentBank() {
+            const hadFiles = this.banks[this.selectedBank].files.length > 0;
             this.banks[this.selectedBank].files = [];
             this.banks[this.selectedBank].lastSelectedFile = null;
             this.selectedFile = null;
+            if (hadFiles) trackSampleEdit('remove');
         },
         selectBankAll() {
             this.selectedFiles = [];
@@ -1100,7 +1160,9 @@ app = new Vue({
             const updatedFiles = this.banks[this.selectedBank].files.filter((file, index) => !this.selectedFiles.includes(index));
 
             // Update the files array in the current bank
+            const removed = updatedFiles.length < this.banks[this.selectedBank].files.length;
             this.$set(this.banks[this.selectedBank], 'files', updatedFiles);
+            if (removed) trackSampleEdit('remove');
 
             // Clear the selected files array
             this.selectedFiles = [];
@@ -1137,6 +1199,7 @@ app = new Vue({
             if (activeRegion != null) {
                 activeRegion.remove();
                 activeRegion = null;
+                trackSampleEdit('slices');
             }
         },
         updateBPM() {
@@ -1383,6 +1446,7 @@ app = new Vue({
 
                 // Update the banks array to trigger reactivity
                 this.$set(this.banks[this.selectedBank], 'files', files);
+                if (dropIndex !== dragIndex + 1) trackSampleEdit('reorder');
             }
 
             return false;
@@ -1432,6 +1496,7 @@ app = new Vue({
             const temp = this.banks[this.selectedBank].files[index1];
             this.banks[this.selectedBank].files[index1] = this.banks[this.selectedBank].files[index2];
             this.banks[this.selectedBank].files[index2] = temp;
+            trackSampleEdit('reorder');
         },
         setStartTempoMode(mode) {
             if (mode === "default") {
@@ -1498,7 +1563,7 @@ app = new Vue({
             }
 
             // Use fetch to send a POST request to the server
-            fetch('/download?id=' + randomID + "&place=" + window.location.pathname + "&settingsOnly=" + settingsOnly, {
+            return fetch('/download?id=' + randomID + "&place=" + window.location.pathname + "&settingsOnly=" + settingsOnly, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -1506,6 +1571,9 @@ app = new Vue({
                 body: JSON.stringify(formData),
             })
                 .then(response => {
+                    if (!response.ok || response.headers.get('Content-Type')?.split(';')[0] !== 'application/zip') {
+                        throw new Error('Expected a ZIP download');
+                    }
                     const contentDisposition = response.headers.get('Content-Disposition');
                     if (contentDisposition) {
                         const filenameMatch = /attachment; filename=(.*)/.exec(contentDisposition);
@@ -1519,22 +1587,34 @@ app = new Vue({
                     return blob.then(actualBlob => ({ filename, actualBlob }));
                 })
                 .then(({ filename, actualBlob }) => {
+                    if (!actualBlob.size) throw new Error('Empty ZIP download');
                     const url = window.URL.createObjectURL(new Blob([actualBlob]));
                     const link = document.createElement('a');
                     link.href = url;
                     link.download = filename; // Set the filename dynamically
                     document.body.appendChild(link);
                     link.click();
+                    trackManagerUse(settingsOnly ? 'settings-export' : 'export');
+                    if (settingsOnly) {
+                        trackManagerEvent('settings-exported');
+                    } else {
+                        const populated = formData.banks.filter(bank => bank.files.length);
+                        trackManagerEvent('samples-exported', {
+                            sampleCount: populated.reduce((total, bank) => total + bank.files.length, 0),
+                            bankCount: populated.length,
+                        });
+                    }
                     document.body.removeChild(link);
                     window.URL.revokeObjectURL(url);
                     console.log("downloaded");
-                    app.uploading = false;
-                    app.processing = false;
-                    app.downloading = false;
-
                 })
                 .catch(error => {
                     console.error('Error downloading files:', error);
+                })
+                .finally(() => {
+                    app.uploading = false;
+                    app.processing = false;
+                    app.downloading = false;
                 });
         },
     },
@@ -1654,12 +1734,15 @@ function showWaveform_(filename, duration, sliceStart, sliceEnd, sliceType, tran
             }
             updateAllRegions();
         }, 200);
-        var regionTriggers = ['region-updated', 'region-created']
-        for (regionTrigger of regionTriggers) {
-            wsRegions.on(
-                regionTrigger, (region) => {
-                    updateRegion(region);
-                });
+        for (const trigger of ['region-updated', 'region-created']) {
+            wsRegions.on(trigger, (region) => {
+                // Redrawing existing transient markers also creates regions.
+                const transient = region.id.startsWith('transient-');
+                if (!transient || trigger === 'region-updated') {
+                    trackSampleEdit(transient ? 'transients' : 'slices');
+                }
+                updateRegion(region);
+            });
         }
     });
 
@@ -1749,7 +1832,7 @@ function showWaveform_(filename, duration, sliceStart, sliceEnd, sliceType, tran
 
 }
 
-window.addEventListener('load', (event) => {
+window.addEventListener('DOMContentLoaded', (event) => {
     // initialize the colors
     const url = window.location.href;
     const root = document.documentElement;

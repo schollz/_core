@@ -4,6 +4,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    [[ if .UmamiWebsiteID ]]
+    <script>
+        // Workspace URLs grant access to samples. Mask them before the first pageview too.
+        window.managerBeforeSend = function (type, payload) {
+            return {
+                ...payload,
+                url: [[ if .IsMain ]]"/tool"[[ else ]]"/workspace"[[ end ]],
+                title: "Sample Manager",
+                referrer: ""
+            };
+        };
+    </script>
+    <script defer src="https://umami.schollz.com/script.js" data-website-id="[[ .UmamiWebsiteID ]]"
+        data-before-send="managerBeforeSend" referrerpolicy="no-referrer" async></script>
+    [[ end ]]
     [[ if .IsZeptocore ]]
     <title>Zeptocore Sample Tool — Prepare &amp; Manage Samples</title>
     <meta name="description"
@@ -256,7 +271,7 @@
         </dialog>
 
 
-        <dialog id="dialog-settings">
+        <dialog id="dialog-settings" @change="trackControlEdit($event, 'settings')">
             <!-- X in right corner -->
             <button id="close-settings" style="position: absolute; right: 2em; top: 2em; padding: 0.5em;">X</button>
             <h2>Settings</h2>
@@ -1052,8 +1067,16 @@
                     <div v-if="showCookiePolicy">
                         <br>
                         <br>
-                        <h1>Cookie Policy for tool.zeptocore.com</h1>
-                        <p><strong>Last Updated:</strong> January 22nd, 2024</p>
+                        <h1>Cookie Policy for the [[ .ProductName ]] Sample Manager</h1>
+                        <p><strong>Last Updated:</strong> December 16, 2026</p>
+
+                        [[ if .UmamiWebsiteID ]]
+                        <h2>Usage analytics</h2>
+                        <p>We use Umami without analytics cookies to count visits, uploads, edits, workspace
+                            copies, exports, and desktop download clicks. We include summary information such
+                            as sample counts and upload sizes. We exclude workspace names, filenames, audio,
+                            and the text you enter from analytics.</p>
+                        [[ end ]]
 
                         <h2>Understanding Cookies</h2>
                         <p>A cookie is a small text file that our website places on your computer or device
@@ -1065,7 +1088,7 @@
                             information to the site owners.</p>
 
                         <h2>Use of Cookies on Our Website</h2>
-                        <p>At tool.zeptocore.com, we use cookies exclusively for navigation purposes. This
+                        <p>We use cookies exclusively for navigation purposes. This
                             means
                             that
                             the
@@ -1081,7 +1104,7 @@
                             terms.
                             When
                             you
-                            visit tool.zeptocore.com for the first time, a cookie consent banner will
+                            visit the sample manager for the first time, a cookie consent banner will
                             appear,
                             allowing
                             you
@@ -1194,7 +1217,7 @@
                 </transition>
                 <transition name="modal-fade">
                     <div class="file-details" v-if="selectedFile!=null && !disconnected"
-                        :class="{ 'loaded': waveformLoaded }" @click.stop>
+                        :class="{ 'loaded': waveformLoaded }" @click.stop @change="trackControlEdit($event, 'sample')">
                         <p style="margin-top:0; margin-bottom: 0;
                     text-align: left;"><strong>{{ banks[selectedBank].files[selectedFile].Filename }}</strong> ({{
                             banks[selectedBank].files[selectedFile].SliceStart.length }} slices,
@@ -1450,7 +1473,7 @@
                     [[ if .IsZeptocore]]
                     <div class="footer-item footer-right">
                         <label for="dropaudiofilemode">Drop audio file mode:</label>
-                        <select id="dropaudiofilemode" v-model="dropaudiofilemode">
+                        <select id="dropaudiofilemode" v-model="dropaudiofilemode" @change="trackControlEdit($event, 'settings')">
                             <option value="default">default</option>
                             <option value="oneshot">oneshot</option>
                         </select>
@@ -1462,10 +1485,12 @@
             [[ end ]]
             <div class="sample-manager-downloads" role="group" aria-label="Download the offline _core sample manager">
                 <a href="https://github.com/schollz/_core/releases/download/v8.1.0/_core-sample-manager-8.1.0-macos-arm64.zip"
+                    @click="trackDesktopDownload('macos', 'arm64')"
                     data-tippy-content="Click to download the offline sample manager for macOS 11+ (Apple Silicon)." aria-label="Download _core sample manager for macOS (Apple Silicon)">
                     <i class="fa-brands fa-apple" aria-hidden="true"></i>
                 </a>
                 <a href="https://github.com/schollz/_core/releases/download/v8.1.0/_core-sample-manager-8.1.0-macos-x86_64.zip"
+                    @click="trackDesktopDownload('macos', 'x86_64')"
                     data-tippy-content="Click to download the offline sample manager for macOS 11+ (older Intel Macs)." aria-label="Download _core sample manager for macOS (Intel)">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"
                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
@@ -1476,10 +1501,12 @@
                     </svg>
                 </a>
                 <a href="https://github.com/schollz/_core/releases/download/v8.1.0/_core-sample-manager-8.1.0-windows-x64.zip"
+                    @click="trackDesktopDownload('windows', 'x64')"
                     data-tippy-content="Click to download the offline sample manager for Windows (x64)." aria-label="Download _core sample manager for Windows (x64)">
                     <i class="fa-brands fa-windows" aria-hidden="true"></i>
                 </a>
                 <a href="https://github.com/schollz/_core/releases/download/v8.1.0/_core-sample-manager-8.1.0-linux-x86_64.tar.gz"
+                    @click="trackDesktopDownload('linux', 'x86_64')"
                     data-tippy-content="Click to download the offline sample manager for Linux (x86_64)." aria-label="Download _core sample manager for Linux (x86_64)">
                     <i class="fa-brands fa-linux" aria-hidden="true"></i>
                 </a>
@@ -1585,7 +1612,7 @@
         window.initialLatestVersion = "[[ .LatestVersion ]]";
     </script>
     <script src="/static/core-midi.js"></script>
-    <script src="/static/app.js?v=sample-manager-downloads-compact"></script>
+    <script src="/static/app.js?v=manager-analytics-1"></script>
     <script>
         $(function () {
             $("#dialog2").dialog({
@@ -1634,7 +1661,7 @@
             return navigator.userAgent.toLowerCase().indexOf('chrome') > -1;
         }
 
-        window.onload = function () {
+        window.addEventListener('DOMContentLoaded', function () {
 
             let consent = localStorage.getItem('cookieConsent');
             if (!consent) {
@@ -1731,7 +1758,7 @@
 
             // // show settings dialog (for debugging)
             // document.getElementById("dialog-settings").showModal();
-        };
+        });
     </script>
 
 
