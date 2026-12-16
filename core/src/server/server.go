@@ -70,7 +70,14 @@ type purchaseDestination struct {
 	URL         string
 }
 
-func purchaseDestinationForHost(hostport string, product Product) purchaseDestination {
+var umamiWebsiteIDs = map[Product]string{
+	ProductZeptocore:  "deed5306-1bce-486b-b238-59cb84ebf7d1",
+	ProductEzeptocore: "412fc459-6a9b-411f-aa0b-22c39d907a4b",
+	ProductEctocore:   "e58d5e1f-2ff6-4301-80d6-c3962d394805",
+}
+
+// Unknown hosts may use the local product branding, but never its analytics.
+func productForHost(hostport string) Product {
 	hostname := strings.ToLower(strings.TrimSpace(hostport))
 	if host, _, err := net.SplitHostPort(hostname); err == nil {
 		hostname = host
@@ -83,22 +90,19 @@ func purchaseDestinationForHost(hostport string, product Product) purchaseDestin
 
 	switch {
 	case matchesDomain("ectocore.rocks"):
-		return purchaseDestination{
-			ProductName: "Ectocore",
-			URL:         "https://shop.infinitedigits.co/collections/ectocore/",
-		}
+		return ProductEctocore
 	case matchesDomain("ezeptocore.com"):
-		return purchaseDestination{
-			ProductName: "Ezeptocore",
-			URL:         "https://shop.infinitedigits.co/collections/ezeptocore/",
-		}
+		return ProductEzeptocore
 	case matchesDomain("zeptocore.com"):
-		return purchaseDestination{
-			ProductName: "Zeptocore",
-			URL:         "https://shop.infinitedigits.co/collections/zeptocore/",
-		}
+		return ProductZeptocore
 	}
+	return ""
+}
 
+func purchaseDestinationForHost(hostport string, product Product) purchaseDestination {
+	if hosted := productForHost(hostport); hosted != "" {
+		product = hosted
+	}
 	return purchaseDestination{
 		ProductName: product.Name(),
 		URL:         "https://shop.infinitedigits.co/collections/" + string(product) + "/",
@@ -350,6 +354,7 @@ func handle(w http.ResponseWriter, r *http.Request) (err error) {
 				GenURL2        string
 				BuyURL         string
 				BuyProductName string
+				UmamiWebsiteID string
 			}{
 				Product:        websiteProduct,
 				ProductName:    websiteProduct.Name(),
@@ -363,6 +368,7 @@ func handle(w http.ResponseWriter, r *http.Request) (err error) {
 				IsZeptocore:    websiteProduct == ProductZeptocore,
 				BuyURL:         purchase.URL,
 				BuyProductName: purchase.ProductName,
+				UmamiWebsiteID: umamiWebsiteIDs[productForHost(r.Host)],
 			}
 			data.IsUpload = !(data.IsMain)
 
@@ -431,6 +437,7 @@ type Message struct {
 	Number               int64          `json:"number"`
 	Error                string         `json:"error"`
 	Success              bool           `json:"success"`
+	Merged               bool           `json:"merged,omitempty"`
 	Filename             string         `json:"filename"`
 	Filenames            []string       `json:"filenames"`
 	File                 zeptocore.File `json:"file"`
@@ -698,7 +705,7 @@ func handleWebsocket(w http.ResponseWriter, r *http.Request) (err error) {
 				if err != nil {
 					log.Error(err)
 				} else {
-					go processFile(query["id"][0], newFilename, path.Join(StorageFolder, place, newFilename, newFilename), "default")
+					go processFile(query["id"][0], newFilename, path.Join(StorageFolder, place, newFilename, newFilename), "default", true)
 				}
 			}
 		} else if message.Action == "onsetdetect" {
@@ -1154,7 +1161,7 @@ func handleUpload(w http.ResponseWriter, r *http.Request) (err error) {
 		}
 
 		totalBytesWritten += byteCounter.TotalBytes
-		go processFile(id, file.Filename, localFile, dropaudiofilemode)
+		go processFile(id, file.Filename, localFile, dropaudiofilemode, false)
 	}
 
 	// Send a response
@@ -1163,7 +1170,7 @@ func handleUpload(w http.ResponseWriter, r *http.Request) (err error) {
 	return
 }
 
-func processFile(id string, uploadedFile string, localFile string, dropaudiofilemode string) {
+func processFile(id string, uploadedFile string, localFile string, dropaudiofilemode string, merged bool) {
 	log.Debugf("prcessing file %s from upload %s (%s)", localFile, uploadedFile, dropaudiofilemode)
 	f, err := zeptocore.Get(localFile, dropaudiofilemode)
 	if err != nil {
@@ -1181,6 +1188,7 @@ func processFile(id string, uploadedFile string, localFile string, dropaudiofile
 	if _, ok := connections[id]; ok {
 		connections[id].WriteJSON(Message{
 			Action:   "processed",
+			Merged:   merged,
 			Filename: uploadedFile,
 			File:     f,
 		})
