@@ -69,11 +69,21 @@ zeptoboard: pico-sdk pico-extras copyboard lib/fuzz.h lib/transfer_saturate2.h l
 	make -C build -j$(NPROCS)
 	cp build/_core.uf2 zeptoboard.uf2
 
-.PHONY: zeptocore-screen
-zeptocore-screen: check-pico-dependencies ensure_arm_toolchain lib/fuzz.h lib/transfer_saturate2.h lib/sinewaves2.h lib/crossfade4_441.h lib/resonantfilter_data.h lib/cuedsounds.h
-	cmake -S . -B build-zeptocore-rp2350-screen -DZEPTOCORE_SCREEN=ON -DZEPTOCORE_VISUALIZER=$(ZEPTOCORE_VISUALIZER) -DCMAKE_BUILD_TYPE=Release
-	cmake --build build-zeptocore-rp2350-screen --parallel $(NPROCS)
-	cp build-zeptocore-rp2350-screen/_core.uf2 zeptocore-screen.uf2
+ZEPTOVIZ_TARGETS := zeptoviz-aubergine zeptoviz-noche zeptoviz-aubergine_256 zeptoviz-noche_256
+.PHONY: zeptocore-screen $(ZEPTOVIZ_TARGETS)
+# Preserve the original screen target's paths, including its optional telemetry build.
+zeptocore-screen: SCREEN_BUILD = build-zeptocore-rp2350-screen
+zeptocore-screen: SCREEN_UF2 = zeptocore-screen.uf2
+$(ZEPTOVIZ_TARGETS): SCREEN_BUILD = build-$@$(VISUALIZER_SUFFIX)
+$(ZEPTOVIZ_TARGETS): SCREEN_UF2 = $@$(VISUALIZER_SUFFIX).uf2
+zeptocore-screen $(ZEPTOVIZ_TARGETS): check-pico-dependencies ensure_arm_toolchain lib/fuzz.h lib/transfer_saturate2.h lib/sinewaves2.h lib/crossfade4_441.h lib/resonantfilter_data.h lib/cuedsounds.h
+	cmake -S . -B $(SCREEN_BUILD) -DZEPTOCORE_SCREEN=ON \
+		-DZEPTOCORE_SCREEN_NOCHE=$(if $(filter zeptoviz-noche%,$@),ON,OFF) \
+		-DZEPTOCORE_SCREEN_LOW_LATENCY=$(if $(filter %_256,$@),ON,OFF) \
+		-DZEPTOCORE_VISUALIZER=$(ZEPTOCORE_VISUALIZER) -DCMAKE_BUILD_TYPE=Release \
+		-DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+	cmake --build $(SCREEN_BUILD) --parallel $(NPROCS)
+	cp $(SCREEN_BUILD)/_core.uf2 $(SCREEN_UF2)
 
 # Select the device before configuration, including parallel Make invocations.
 zeptocore zeptocore_nooverclock: CORE_COMPILE_DEFINITIONS = $(CURDIR)/lib/cmake/zeptocore_compile_definitions.cmake

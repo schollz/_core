@@ -17,6 +17,7 @@ static unsigned operations, handles, generation = 1, resident;
 static unsigned midi_dispatch_calls;
 void midi_poll_foreground(void) { ++midi_dispatch_calls; }
 static uint8_t image[ST7789_BUFFER_BYTES];
+static bool palette_color[65536];
 static uint8_t workspace[512];
 uint8_t *metadata_foreground_workspace(void) { return workspace; }
 static int32_t starts[2] = {0,4}, stops[2] = {4,8};
@@ -47,6 +48,8 @@ bool st7789_busy(void) { return dma_pending; }
 bool st7789_poll(void) { return true; }
 bool st7789_submit_rows(unsigned first,unsigned count,const uint8_t *rows) {
   assert(first+count<=240);
+  for(unsigned i=0;i<count*ST7789_ROW_BYTES;i+=2)
+    assert(palette_color[(rows[i]<<8)|rows[i+1]]);
   memcpy(image+first*ST7789_ROW_BYTES,rows,count*ST7789_ROW_BYTES);return true;
 }
 static screen_controls controls;
@@ -87,6 +90,15 @@ static void finish(void) {
   assert(!handles);
 }
 int main(int argc,char **argv) {
+  for(unsigned v=0;v<256;++v) {
+#if ZEPTOCORE_SCREEN_NOCHE
+    unsigned rgb=((v&0xf8)<<8)|((v&0xfc)<<3)|(v>>3);
+#else
+    unsigned rgb=((v*24/255)<<11)|((v*33/255)<<5)|(v*31/255);
+#endif
+    assert(screen_palette[v]==rgb);
+    palette_color[rgb]=true;
+  }
   screen_init();
   setup();
   assert(sw_crc32((const uint8_t *)"123456789",9)==0xcbf43926u);
@@ -195,7 +207,7 @@ int main(int argc,char **argv) {
   memset(heights,0,sizeof heights);raster_line(WAVE_BOTTOM-7);
   assert(scratch[WAVE_X+playhead]==255 && scratch[WAVE_X+playhead-1]==255);
   assert(scratch[WAVE_X+playhead+1]==0 && scratch[WAVE_X+playhead+3]==0);
-  assert(screen_palette[0]==0 && screen_palette[255]==((24u<<11)|(33u<<5)|31u));
+  screen_boot_message("READING SD CARD");
   screen_boot_message("INSERT SD CARD");
   puts("PASS: golden codec, all corruption/truncation bytes, sparse slots, IO failures, deadline/resume, cancellation, raster and generation checks");
   free(peaks); peaks=NULL;free(framebuffer);framebuffer=NULL;

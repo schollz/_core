@@ -1,5 +1,6 @@
 """Offline version updates, exact release selection, and atomic Git pushes."""
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -12,6 +13,7 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 import prepare_release
 import release_target
 import update_version
+import zeptoviz
 
 
 def git(root, *args):
@@ -54,6 +56,39 @@ class VersionFixture(unittest.TestCase):
 
 
 class VersionTests(VersionFixture):
+    def test_zeptoviz_downloads_match_staged_builds_across_releases(self):
+        for version in ('8.0.6', '8.1.0'):
+            update_version.update(self.root, version)
+            readme = (self.root / 'README.md').read_text()
+            table = readme.split(update_version.ZEPTOVIZ_START)[1].split(update_version.ZEPTOVIZ_END)[0]
+            tag = 'v' + version
+            base = f'https://github.com/schollz/_core/releases/download/{tag}/'
+            expected = [f'zeptoviz_{tag}_{color}{suffix}.uf2'
+                        for color in ('aubergine', 'noche')
+                        for suffix in ('', '_low_latency', '_visualizer')]
+            self.assertEqual(re.findall(r'\[v[\d.]+ UF2\]\(([^)]+)\)', table),
+                             [base + name for name in expected])
+            dest = self.root / 'dist'
+            with patch.object(zeptoviz.subprocess, 'run') as make, \
+                    patch.object(zeptoviz, 'check_build'), patch.object(zeptoviz.shutil, 'copyfile') as copy:
+                zeptoviz.stage(tag, dest)
+            self.assertEqual([call.args[1] for call in copy.call_args_list],
+                             [dest / name for name in expected])
+            self.assertEqual([call.args[0] for call in copy.call_args_list],
+                             [f'zeptoviz-{color}{suffix}.uf2' for color in ('aubergine', 'noche')
+                              for suffix in ('', '_256', '_visualizer')])
+            self.assertEqual([call.args[0] for call in make.call_args_list],
+                             [['make', f'zeptoviz-{color}{suffix}', 'ZEPTOCORE_VISUALIZER=' + mode]
+                              for color in ('aubergine', 'noche')
+                              for suffix, mode in (('', 'OFF'), ('_256', 'OFF'), ('', 'ON'))])
+
+    def test_missing_zeptoviz_table_fails_before_writing(self):
+        path = self.root / 'README.md'
+        path.write_text(path.read_text().replace(update_version.ZEPTOVIZ_START, ''))
+        with self.assertRaisesRegex(ValueError, 'marked ZeptoViz'):
+            update_version.update(self.root, '8.0.6')
+        self.assertEqual((self.root / 'VERSION').read_text(), '8.0.5\n')
+
     def test_all_current_references_and_future_bumps(self):
         update_version.update(self.root, '8.0.6')
         update_version.update(self.root, '8.1.0')

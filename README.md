@@ -111,15 +111,36 @@ The firmware for the zeptocore is written in C, and instructions for building it
 
 ### zeptocore firmware
 
-The custom RP2354B carrier with a Waveshare Pico-LCD-2 has a separate
-`make zeptocore-screen` target. Prepare its waveform metadata with the native
-JUCE sample manager; see [screen firmware](docs/zeptocore-screen.md).
-
 | Normal | Low latency | Visualizer |
 | --- | --- | --- |
 | [v8.1.0 UF2](https://github.com/schollz/_core/releases/download/v8.1.0/zeptocore_v8.1.0.uf2) | [v8.1.0 UF2](https://github.com/schollz/_core/releases/download/v8.1.0/zeptocore_v8.1.0_low_latency.uf2) | [v8.1.0 UF2](https://github.com/schollz/_core/releases/download/v8.1.0/zeptocore_v8.1.0_visualizer.uf2) |
 
-Normal suits most uses; low latency reduces available FX bandwidth. Choose visualizer firmware to use the visualizer below.
+Normal suits most uses. Low latency reduces available FX bandwidth. Choose Visualizer firmware to use the [sample manager's visualizer](https://shop.infinitedigits.co/guides/sample-manager/#use-the-visualizer).
+
+### zeptoviz
+
+ZeptoViz is a Zeptocore with a built-in screen. Follow the playhead across the waveform, see the active slice and effects, and hold A, B, C or D to see what each knob controls and its current value.
+
+<div align="center">
+<img src="docs/static/img/zeptoviz.png" width="70%" alt="Aubergine ZeptoViz showing a waveform and playhead">
+</div>
+
+Use the native [sample manager](#_core-sample-manager-and-visualizer) to [prepare waveforms on your SD card](docs/zeptocore-screen.md#prepare-the-card).
+
+#### zeptoviz firmware
+
+Choose **Aubergine** for shades of purple on black or **Noche** for gray and white on black. All three builds keep the onboard display active.
+
+<!-- zeptoviz-downloads:start -->
+| Colorway | Normal | Low latency | Visualizer |
+| --- | --- | --- | --- |
+| Aubergine | Next release | Next release | Next release |
+| Noche | Next release | Next release | Next release |
+<!-- zeptoviz-downloads:end -->
+
+**Normal** suits most uses. **Low latency** reduces the audio buffer from 441 to 256 frames, leaving less processing time for effects. **Visualizer** uses normal latency and also sends playback information over USB MIDI to the [external visualizer](https://shop.infinitedigits.co/guides/sample-manager/#use-the-visualizer).
+
+These builds are for the RP2354B carrier with a Waveshare Pico-LCD-2. The original `make zeptocore-screen` target builds Aubergine at normal latency. See the [ZeptoViz build instructions](docs/zeptocore-screen.md) for all six variants.
 
 
 ## diy

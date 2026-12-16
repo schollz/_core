@@ -113,6 +113,10 @@ jobs:
         run: |
           make zeptocore_256
           cp zeptocore.uf2 "dist/zeptocore_${ARTIFACT_SUFFIX}_low_latency.uf2"
+      - name: Test both ZeptoViz screen palettes
+        run: CC=clang python3 test/screen/run.py
+      - name: Build ZeptoViz normal, low latency and visualizer firmware
+        run: python3 scripts/zeptoviz.py "$ARTIFACT_SUFFIX"
       - name: Build ezeptocore.uf2
         run: |
           make ezeptocore
