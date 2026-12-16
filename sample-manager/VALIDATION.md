@@ -1,5 +1,14 @@
 # _core sample manager 0.1.0 validation
 
+## JUCE 9.0.7 upgrade, December 16, 2026
+
+The macOS ARM64 Release build passed all 14 CTests, including native MIDI and
+firmware confirmation handling. All 14 Python release tests passed. The Intel
+build was cross-compiled on Apple Silicon. Both executables contain the
+`juce_version_9_0_7` identifier and target macOS 11.0. Both local ZIPs and
+manifests passed SHA-256 verification. This run did not cover Intel runtime
+testing, Windows or Linux builds, notarization, or publication.
+
 ## Startup playback: executed October 13, 2026
 
 Ezeptocore and Ectocore now offer Startup playback in the desktop and web

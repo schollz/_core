@@ -10,11 +10,19 @@ Set-StrictMode -Version Latest
 if ($Version -notmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') { throw 'Use major.minor.patch' }
 $project = [IO.Path]::GetFullPath($SourceRoot)
 $build = if ($BuildDirectory) { [IO.Path]::GetFullPath($BuildDirectory) } else { Join-Path $project 'build/windows-x64' }
-$productMatch = [regex]::Match((Get-Content (Join-Path $project 'CMakeLists.txt') -Raw), '\bPRODUCT_NAME\s+"([A-Za-z0-9_ -]+)"')
+$cmake = Get-Content (Join-Path $project 'CMakeLists.txt') -Raw
+$productMatch = [regex]::Match($cmake, '\bPRODUCT_NAME\s+"([A-Za-z0-9_ -]+)"')
 if (-not $productMatch.Success) { throw 'Cannot read the application PRODUCT_NAME from CMakeLists.txt' }
 $productName = $productMatch.Groups[1].Value
 $source = Join-Path $build "CoreSampleManager_artefacts/Release/$productName.exe"
 if (-not (Test-Path $source)) { throw 'Run build-windows.ps1 first' }
+$cache = Get-Content (Join-Path $build 'CMakeCache.txt') -Raw
+$juceVersion = [regex]::Match($cache, '(?m)^CORE_JUCE_VERSION:INTERNAL=(\d+\.\d+\.\d+)\r?$')
+if (-not $juceVersion.Success) {
+    # Older release tags pinned the archive directly.
+    $juceVersion = [regex]::Match($cmake, 'juce-framework/JUCE/archive/refs/tags/(\d+\.\d+\.\d+)\.tar\.gz')
+}
+if (-not $juceVersion.Success) { throw 'Cannot identify the JUCE build. Run build-windows.ps1 first.' }
 $actualVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo($source).ProductVersion
 if ($actualVersion -notmatch ('^' + [regex]::Escape($Version) + '(?:\.0)?$')) { throw "Expected $Version, found $actualVersion" }
 $signature = Get-AuthenticodeSignature $source
@@ -62,7 +70,7 @@ Get-ChildItem $payload -File -Recurse | ForEach-Object {
     $relative = $_.FullName.Substring($payload.Length + 1).Replace('\', '/')
     $files[$relative] = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
 }
-$manifest = [ordered]@{ application=$productName; version=$Version; platform='windows-x64'; runtime='static MSVC'; signature=$signatureEvidence; files=$files; publication='disabled; local artifacts only'; juce='9.0.3'; archiveSHA256=(Get-FileHash $archive -Algorithm SHA256).Hash.ToLower() }
+$manifest = [ordered]@{ application=$productName; version=$Version; platform='windows-x64'; runtime='static MSVC'; signature=$signatureEvidence; files=$files; publication='disabled; local artifacts only'; juce=$juceVersion.Groups[1].Value; archiveSHA256=(Get-FileHash $archive -Algorithm SHA256).Hash.ToLower() }
 $manifestPath = Join-Path $out 'manifest.json'
 $manifest | ConvertTo-Json -Depth 5 | Set-Content $manifestPath -Encoding utf8
 @($archive,$manifestPath) | ForEach-Object { (Get-FileHash $_ -Algorithm SHA256).Hash.ToLower() + '  ' + (Split-Path $_ -Leaf) } | Set-Content "$out/SHA256SUMS.txt" -Encoding ascii

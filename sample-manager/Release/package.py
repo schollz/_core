@@ -23,6 +23,18 @@ def product_name(source_root):
         raise RuntimeError('Cannot read the application PRODUCT_NAME from CMakeLists.txt')
     return match.group(1)
 
+def juce_metadata(source_root, cache):
+    version = re.search(r'^CORE_JUCE_VERSION:INTERNAL=(\d+\.\d+\.\d+)$', cache, re.M)
+    digest = re.search(r'^CORE_JUCE_SHA256:INTERNAL=([a-f0-9]{64})$', cache, re.M)
+    if not version and not digest:
+        # Older release tags pinned the archive directly and didn't cache its metadata.
+        cmake = (source_root / 'CMakeLists.txt').read_text()
+        version = re.search(r'juce-framework/JUCE/archive/refs/tags/(\d+\.\d+\.\d+)\.tar\.gz', cmake)
+        digest = re.search(r'FetchContent_Declare\(JUCE\s+URL\s+\S+\s+URL_HASH SHA256=([a-f0-9]{64})', cmake)
+    if not version or not digest:
+        raise RuntimeError('Cannot identify the JUCE build. Reconfigure and rebuild before packaging.')
+    return {'juce': version.group(1), 'juceArchiveSHA256': digest.group(1)}
+
 def run(*args):
     print('+', ' '.join(map(str, args)), flush=True)
     return subprocess.check_output(list(map(str,args)), text=True, stderr=subprocess.STDOUT).strip()
@@ -128,7 +140,7 @@ def package_build(source_root, build, out, platform_name, version, *, command=ru
     source=build/'CoreSampleManager_artefacts/Release'
     manifest={'application':name,'version':version,'platform':platform_name,
               'builtOn':platform.platform(),'created':stamp,'publication':'disabled; local artifacts only',
-              'juce':'9.0.3','juceArchiveSHA256':'a81e5508b8a0efa483917794ebeaff56aed3075730c405a947734413f40c1aba'}
+              **juce_metadata(source_root, cache)}
     if mac:
         app=payload/(name+'.app');shutil.copytree(source/app.name,app,symlinks=True)
         exe=app/'Contents/MacOS'/name

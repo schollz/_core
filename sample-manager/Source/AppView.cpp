@@ -1211,8 +1211,8 @@ void AppView::moreMenu() {
                       "Use the files currently in the project folder? Current "
                       "edits and originals will be retained in recovery "
                       "history, and this reload can be undone.")
-                  .withButton("Reload")
-                  .withButton("Cancel"),
+                  .withButton("Reload", 1)
+                  .withButton(dialogCancelButton()),
               [safe](int result) {
                 if (safe && result == 1)
                   safe->manager.reconcile();
@@ -1225,8 +1225,8 @@ void AppView::moreMenu() {
                   .withTitle("Clean recovery history")
                   .withMessage("Remove unused originals and saved recovery "
                                "history? This also clears undo and redo.")
-                  .withButton("Clean")
-                  .withButton("Cancel"),
+                  .withButton("Clean", 1)
+                  .withButton(dialogCancelButton()),
               [safe](int result) {
                 if (safe && result == 1)
                   safe->guardUnsaved(
@@ -1292,8 +1292,8 @@ void AppView::requestRemove() {
             .withTitle("Remove damaged samples?")
             .withMessage(damaged + "\nThe selected slots will be cleared when saved. Their files "
                                    "will be kept in recovery, and Undo can restore them.")
-            .withButton("Remove")
-            .withButton("Cancel"),
+            .withButton("Remove", 1)
+            .withButton(dialogCancelButton()),
         done);
 }
 void AppView::requestClose(std::function<void()> done) { guardUnsaved(std::move(done)); }
@@ -1341,10 +1341,10 @@ void AppView::guardUnsaved(std::function<void()> action, bool allowDiscard) {
       auto options = juce::MessageBoxOptions()
                          .withTitle("Unsaved changes")
                          .withMessage("Save your pending changes to the project before continuing?")
-                         .withButton("Save");
+                         .withButton("Save", 1);
       if (allowDiscard)
-        options = options.withButton("Discard");
-      juce::AlertWindow::showAsync(options.withButton("Cancel"), done);
+        options = options.withButton("Discard", 2);
+      juce::AlertWindow::showAsync(options.withButton(dialogCancelButton()), done);
     }
     return true;
   };

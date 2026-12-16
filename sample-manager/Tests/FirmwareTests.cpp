@@ -434,6 +434,10 @@ void firmwareViewTests() {
   installer.confirm = [&](auto options, auto callback) {
     check(options.getMessage().contains("ezeptocore_v") && options.getMessage().contains("RPI-RP2"),
           "confirmation identifies downloaded firmware and destination");
+    const auto buttons = options.getButtons();
+    check(buttons.size() == 2 && buttons[0].getCode() == 1 && buttons[1].getCode() == 0 &&
+              buttons[1].getRole() == juce::MessageBoxButtonRole::cancel,
+          "dismissing the installation dialog returns the cancel result");
     pendingConfirmation = std::move(callback);
   };
   std::atomic<int> copies{0};
