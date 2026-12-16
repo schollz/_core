@@ -61,10 +61,10 @@ Download the best version for your system:
 
 | Platform | Download |
 | --- | --- |
-| macOS (Apple Silicon) | [v8.1.0 ZIP](https://github.com/schollz/_core/releases/download/v8.1.0/_core-sample-manager-8.1.0-macos-arm64.zip) |
-| macOS (Intel) | [v8.1.0 ZIP](https://github.com/schollz/_core/releases/download/v8.1.0/_core-sample-manager-8.1.0-macos-x86_64.zip) |
-| Windows (x64) | [v8.1.0 ZIP](https://github.com/schollz/_core/releases/download/v8.1.0/_core-sample-manager-8.1.0-windows-x64.zip) |
-| Linux (x86_64) | [v8.1.0 tar.gz](https://github.com/schollz/_core/releases/download/v8.1.0/_core-sample-manager-8.1.0-linux-x86_64.tar.gz) |
+| macOS (Apple Silicon) | [v8.2.1 ZIP](https://github.com/schollz/_core/releases/download/v8.2.1/_core-sample-manager-8.2.1-macos-arm64.zip) |
+| macOS (Intel) | [v8.2.1 ZIP](https://github.com/schollz/_core/releases/download/v8.2.1/_core-sample-manager-8.2.1-macos-x86_64.zip) |
+| Windows (x64) | [v8.2.1 ZIP](https://github.com/schollz/_core/releases/download/v8.2.1/_core-sample-manager-8.2.1-windows-x64.zip) |
+| Linux (x86_64) | [v8.2.1 tar.gz](https://github.com/schollz/_core/releases/download/v8.2.1/_core-sample-manager-8.2.1-linux-x86_64.tar.gz) |
 
 
 The managers' **Start tempo** setting lets every hardware model start at a fixed
@@ -88,10 +88,10 @@ packages are uploaded manually, so their links may await an upload after a relea
 <!-- rack-downloads:start -->
 | Platform | Download |
 | --- | --- |
-| macOS (Apple Silicon) | [v2.0.2 ZIP](https://github.com/schollz/_core/releases/download/v8.1.0/InfiniteDigits-2.0.2-mac-arm64.zip) |
-| macOS (Intel) | [v2.0.2 ZIP](https://github.com/schollz/_core/releases/download/v8.1.0/InfiniteDigits-2.0.2-mac-x64.zip) |
-| Windows (x64) | [v2.0.2 ZIP](https://github.com/schollz/_core/releases/download/v8.1.0/InfiniteDigits-2.0.2-win-x64.zip) |
-| Linux (x86_64) | [v2.0.2 ZIP](https://github.com/schollz/_core/releases/download/v8.1.0/InfiniteDigits-2.0.2-lin-x64.zip) |
+| macOS (Apple Silicon) | [v2.0.3 ZIP](https://github.com/schollz/_core/releases/download/v8.2.1/InfiniteDigits-2.0.3-mac-arm64.zip) |
+| macOS (Intel) | [v2.0.3 ZIP](https://github.com/schollz/_core/releases/download/v8.2.1/InfiniteDigits-2.0.3-mac-x64.zip) |
+| Windows (x64) | [v2.0.3 ZIP](https://github.com/schollz/_core/releases/download/v8.2.1/InfiniteDigits-2.0.3-win-x64.zip) |
+| Linux (x86_64) | [v2.0.3 ZIP](https://github.com/schollz/_core/releases/download/v8.2.1/InfiniteDigits-2.0.3-lin-x64.zip) |
 <!-- rack-downloads:end -->
 
 ## zeptocore
@@ -113,7 +113,7 @@ The firmware for the zeptocore is written in C, and instructions for building it
 
 | Normal | Low latency | Visualizer |
 | --- | --- | --- |
-| [v8.1.0 UF2](https://github.com/schollz/_core/releases/download/v8.1.0/zeptocore_v8.1.0.uf2) | [v8.1.0 UF2](https://github.com/schollz/_core/releases/download/v8.1.0/zeptocore_v8.1.0_low_latency.uf2) | [v8.1.0 UF2](https://github.com/schollz/_core/releases/download/v8.1.0/zeptocore_v8.1.0_visualizer.uf2) |
+| [v8.2.1 UF2](https://github.com/schollz/_core/releases/download/v8.2.1/zeptocore_v8.2.1.uf2) | [v8.2.1 UF2](https://github.com/schollz/_core/releases/download/v8.2.1/zeptocore_v8.2.1_low_latency.uf2) | [v8.2.1 UF2](https://github.com/schollz/_core/releases/download/v8.2.1/zeptocore_v8.2.1_visualizer.uf2) |
 
 Normal suits most uses. Low latency reduces available FX bandwidth. Choose Visualizer firmware to use the [sample manager's visualizer](https://shop.infinitedigits.co/guides/sample-manager/#use-the-visualizer).
 
@@ -134,8 +134,8 @@ Choose **Aubergine** for shades of purple on black or **Noche** for gray and whi
 <!-- zeptoviz-downloads:start -->
 | Colorway | Normal | Low latency | Visualizer |
 | --- | --- | --- | --- |
-| Aubergine | Next release | Next release | Next release |
-| Noche | Next release | Next release | Next release |
+| Aubergine | [v8.2.1 UF2](https://github.com/schollz/_core/releases/download/v8.2.1/zeptoviz_v8.2.1_aubergine.uf2) | [v8.2.1 UF2](https://github.com/schollz/_core/releases/download/v8.2.1/zeptoviz_v8.2.1_aubergine_low_latency.uf2) | [v8.2.1 UF2](https://github.com/schollz/_core/releases/download/v8.2.1/zeptoviz_v8.2.1_aubergine_visualizer.uf2) |
+| Noche | [v8.2.1 UF2](https://github.com/schollz/_core/releases/download/v8.2.1/zeptoviz_v8.2.1_noche.uf2) | [v8.2.1 UF2](https://github.com/schollz/_core/releases/download/v8.2.1/zeptoviz_v8.2.1_noche_low_latency.uf2) | [v8.2.1 UF2](https://github.com/schollz/_core/releases/download/v8.2.1/zeptoviz_v8.2.1_noche_visualizer.uf2) |
 <!-- zeptoviz-downloads:end -->
 
 **Normal** suits most uses. **Low latency** reduces the audio buffer from 441 to 256 frames, leaving less processing time for effects. **Visualizer** uses normal latency and also sends playback information over USB MIDI to the [external visualizer](https://shop.infinitedigits.co/guides/sample-manager/#use-the-visualizer).
@@ -179,12 +179,12 @@ For latency, normal latency will work for most, but choose low if you encounter 
 
 |                  | Normal Latency                                                                                            | Low Latency                                                                                                           |
 | ---------------- | --------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Overclocking     | [v8.1.0](https://github.com/schollz/_core/releases/download/v8.1.0/ezeptocore_v8.1.0.uf2)*                | [v8.1.0](https://github.com/schollz/_core/releases/download/v8.1.0/ezeptocore_v8.1.0_low_latency.uf2)                 |
-| Non-Overclocking | [v8.1.0](https://github.com/schollz/_core/releases/download/v8.1.0/ezeptocore_v8.1.0_no_overclocking.uf2) | [v8.1.0](https://github.com/schollz/_core/releases/download/v8.1.0/ezeptocore_v8.1.0_no_overclocking_low_latency.uf2) |
+| Overclocking     | [v8.2.1](https://github.com/schollz/_core/releases/download/v8.2.1/ezeptocore_v8.2.1.uf2)*                | [v8.2.1](https://github.com/schollz/_core/releases/download/v8.2.1/ezeptocore_v8.2.1_low_latency.uf2)                 |
+| Non-Overclocking | [v8.2.1](https://github.com/schollz/_core/releases/download/v8.2.1/ezeptocore_v8.2.1_no_overclocking.uf2) | [v8.2.1](https://github.com/schollz/_core/releases/download/v8.2.1/ezeptocore_v8.2.1_no_overclocking_low_latency.uf2) |
 
 *default firmware
 
-For the [visualizer](https://shop.infinitedigits.co/guides/sample-manager/#use-the-visualizer), download the [v8.1.0 visualizer UF2](https://github.com/schollz/_core/releases/download/v8.1.0/ezeptocore_v8.1.0_visualizer.uf2) (normal latency, overclocked).
+For the [visualizer](https://shop.infinitedigits.co/guides/sample-manager/#use-the-visualizer), download the [v8.2.1 visualizer UF2](https://github.com/schollz/_core/releases/download/v8.2.1/ezeptocore_v8.2.1_visualizer.uf2) (normal latency, overclocked).
 
 ### diy
 
@@ -219,10 +219,10 @@ For latency, normal latency will work for most, but choose low if you encounter 
 
 |                  | Normal Latency                                                                                          | Low Latency                                                                                                         |
 | ---------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Overclocking     | [v8.1.0](https://github.com/schollz/_core/releases/download/v8.1.0/ectocore_v8.1.0.uf2)*                | [v8.1.0](https://github.com/schollz/_core/releases/download/v8.1.0/ectocore_v8.1.0_low_latency.uf2)                 |
-| Non-Overclocking | [v8.1.0](https://github.com/schollz/_core/releases/download/v8.1.0/ectocore_v8.1.0_no_overclocking.uf2) | [v8.1.0](https://github.com/schollz/_core/releases/download/v8.1.0/ectocore_v8.1.0_no_overclocking_low_latency.uf2) |
+| Overclocking     | [v8.2.1](https://github.com/schollz/_core/releases/download/v8.2.1/ectocore_v8.2.1.uf2)*                | [v8.2.1](https://github.com/schollz/_core/releases/download/v8.2.1/ectocore_v8.2.1_low_latency.uf2)                 |
+| Non-Overclocking | [v8.2.1](https://github.com/schollz/_core/releases/download/v8.2.1/ectocore_v8.2.1_no_overclocking.uf2) | [v8.2.1](https://github.com/schollz/_core/releases/download/v8.2.1/ectocore_v8.2.1_no_overclocking_low_latency.uf2) |
 
-For the [visualizer](https://shop.infinitedigits.co/guides/sample-manager/#use-the-visualizer), download the [v8.1.0 visualizer UF2](https://github.com/schollz/_core/releases/download/v8.1.0/ectocore_v8.1.0_visualizer.uf2) (normal latency, overclocked).
+For the [visualizer](https://shop.infinitedigits.co/guides/sample-manager/#use-the-visualizer), download the [v8.2.1 visualizer UF2](https://github.com/schollz/_core/releases/download/v8.2.1/ectocore_v8.2.1_visualizer.uf2) (normal latency, overclocked).
 
 
 ### diy

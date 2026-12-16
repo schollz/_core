@@ -325,7 +325,7 @@ static void test_usb(void)
   queue(0x0b, 0xb0, 1, 0);
 #endif
   drain();
-  assert(strcmp(sysex, "version=v8.1.0") == 0);
+  assert(strcmp(sysex, "version=v8.2.1") == 0);
 #ifdef INCLUDE_ZEPTOCORE
   command("core_cmd=1,bootloader");
 #else
