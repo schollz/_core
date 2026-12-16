@@ -30,6 +30,7 @@ func renderStaticIndexForHost(t *testing.T, isZeptocore bool, host string) strin
 	var rendered bytes.Buffer
 	err = tmpl.Execute(&rendered, map[string]any{
 		"Product":        product,
+		"Downloads":      map[string]string{},
 		"ProductName":    product.Name(),
 		"IsZeptocore":    isZeptocore,
 		"IsEctocore":     false,

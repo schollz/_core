@@ -43,6 +43,49 @@ function trackSampleEdit(category) {
     trackManagerEvent('sample-edited', { category });
 }
 
+const desktopInviteKey = 'core.desktopInvite';
+const desktopInviteCooldown = 3 * 24 * 60 * 60 * 1000;
+
+function desktopInviteDue() {
+    try {
+        const value = localStorage.getItem(desktopInviteKey);
+        return value !== 'download' && Date.now() >= (Number(value) || 0) + desktopInviteCooldown;
+    } catch {
+        // Don't repeatedly prompt visitors who can't store a dismissal.
+        return false;
+    }
+}
+
+async function desktopDownloadTarget(browser) {
+    const hints = browser.userAgentData;
+    const ua = browser.userAgent;
+    const platform = hints?.platform || browser.platform || '';
+    if (hints?.mobile || /Android|iPhone|iPad|iPod|Mobile|CrOS/i.test(ua) ||
+        (/Mac/i.test(platform) && browser.maxTouchPoints > 1)) return '';
+
+    let cpu = {};
+    try {
+        if (hints?.getHighEntropyValues) {
+            cpu = await hints.getHighEntropyValues(['architecture', 'bitness']);
+        }
+    } catch {
+        // Client hints can be restricted by the browser.
+    }
+    if (cpu.bitness === '32') return '';
+    if (/Mac/i.test(platform)) {
+        // Both kinds of Mac can advertise "Intel" in the user agent.
+        if (cpu.architecture === 'arm') return 'macos-arm64';
+        if (cpu.architecture === 'x86') return 'macos-x86_64';
+        return 'macos';
+    }
+    if (cpu.architecture && cpu.architecture !== 'x86') return '';
+    if (/arm|aarch64|i[3-6]86/i.test(platform + ' ' + ua)) return '';
+    if (cpu.bitness !== '64' && !/Win64|WOW64|x86_64|x64|amd64/i.test(platform + ' ' + ua)) return '';
+    if (/^Win/i.test(platform)) return 'windows-x64';
+    if (/^Linux/i.test(platform)) return 'linux-x86_64';
+    return '';
+}
+
 function validStartTempo(value) {
     return typeof value === 'string' && /^(?:[3-9][0-9]|[12][0-9]{2}|300)$/.test(value);
 }
@@ -560,6 +603,9 @@ app = new Vue({
         selectedFile: null,
         deviceType: "",
         isReady: false,
+        desktopBuilds: [],
+        desktopTarget: '',
+        desktopPreview: false,
         transientDoAdd: [false, false, false],
         latestVersion: window.initialLatestVersion || "",
         deviceVersion: "",
@@ -588,6 +634,7 @@ app = new Vue({
         stereoMono: 'mono', // Default to 'mono'
         isMobile: false, // Define isMobile variable
         playingSample: false,
+        activeUploads: 0,
         downloading: false,
         showCookiePolicy: false,
         processing: false,
@@ -653,7 +700,13 @@ app = new Vue({
         selectedFile: 'saveLastSelected',
     },
     computed: {
-
+        recommendedBuilds() {
+            return this.desktopBuilds.filter(build => this.desktopTarget === build.platform ||
+                this.desktopTarget === build.platform + '-' + build.architecture);
+        },
+        otherBuilds() {
+            return this.desktopBuilds.filter(build => !this.recommendedBuilds.includes(build));
+        },
         diskUsage: function () {
             // loop through all banks
             var total = 0;
@@ -668,6 +721,7 @@ app = new Vue({
     },
     mounted: function () {
         this.isReady = true;
+        if (this.$refs.desktopInvite) this.prepareDesktopDownloads();
         document.addEventListener('dragover', this.handlePageFileDragOver);
         document.addEventListener('drop', this.handlePageFileDrop);
         document.addEventListener('dragleave', this.handlePageFileDragLeave);
@@ -678,8 +732,46 @@ app = new Vue({
         document.removeEventListener('dragleave', this.handlePageFileDragLeave);
     },
     methods: {
-        trackDesktopDownload(platform, architecture) {
-            trackManagerEvent('desktop-download', { platform, architecture });
+        async prepareDesktopDownloads() {
+            // Populate the choices before any opening path, including native showModal().
+            this.desktopBuilds = Array.from(document.querySelectorAll('.sample-manager-downloads a'),
+                link => ({ ...link.dataset, href: link.href }));
+            this.desktopTarget = await desktopDownloadTarget(navigator);
+        },
+        async offerDesktopManager({ preview = false } = {}) {
+            const dialog = this.$refs?.desktopInvite;
+            if (!dialog?.showModal || dialog.open) return;
+            if (!preview && (dialog.dataset.autoInvite !== 'true' || !desktopInviteDue())) return;
+            await this.$nextTick();
+            if (document.querySelector('dialog[open]')) return;
+            if (!preview && (!desktopInviteDue() || document.hidden ||
+                document.getElementById('cookieConsentContainer').offsetHeight ||
+                document.querySelector('.ui-dialog')?.offsetHeight ||
+                document.activeElement?.matches('input, textarea, select, [contenteditable]') ||
+                this.selectedFile != null || this.isAudioDragOver || this.playingSample || this.disconnected ||
+                this.activeUploads || this.uploading || this.processing || this.downloading ||
+                this.isworking || this.error_message)) return;
+            this.desktopPreview = preview;
+            dialog.showModal();
+        },
+        dismissDesktopInvite(download = false) {
+            this.$refs?.desktopInvite?.close();
+            if (this.desktopPreview) {
+                this.desktopPreview = false;
+                return;
+            }
+            try {
+                if (localStorage.getItem(desktopInviteKey) !== 'download') {
+                    localStorage.setItem(desktopInviteKey, download ? 'download' : String(Date.now()));
+                }
+            } catch {
+                // Storage availability must never affect downloads.
+            }
+        },
+        trackDesktopDownload({ platform, architecture }, source) {
+            if (this.desktopPreview) return this.dismissDesktopInvite();
+            this.dismissDesktopInvite(true);
+            trackManagerEvent('desktop-download', { platform, architecture, source });
         },
         trackControlEdit(event, category) {
             const control = event.target;
@@ -1079,6 +1171,8 @@ app = new Vue({
             };
             xhr.open('POST', '/upload?id=' + randomID + "&place=" + window.location.pathname + "&dropaudiofilemode=" + app.dropaudiofilemode);
             xhr.responseType = 'json';
+            xhr.onloadstart = () => this.activeUploads++;
+            xhr.onloadend = () => this.activeUploads--;
             xhr.send(formData);
 
             return true;
@@ -1520,6 +1614,7 @@ app = new Vue({
         },
         submitForm(settingsOnly) {
             if (this.settingsStartTempo !== "default" && !this.commitStartTempo()) return;
+            let exportedSamples = false;
             app.uploading = true;
             app.processing = false;
             app.downloading = false;
@@ -1598,6 +1693,7 @@ app = new Vue({
                     if (settingsOnly) {
                         trackManagerEvent('settings-exported');
                     } else {
+                        exportedSamples = true;
                         const populated = formData.banks.filter(bank => bank.files.length);
                         trackManagerEvent('samples-exported', {
                             sampleCount: populated.reduce((total, bank) => total + bank.files.length, 0),
@@ -1615,6 +1711,7 @@ app = new Vue({
                     app.uploading = false;
                     app.processing = false;
                     app.downloading = false;
+                    if (exportedSamples) app.offerDesktopManager();
                 });
         },
     },

@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"embed"
 	"encoding/json"
 	"errors"
@@ -61,6 +62,7 @@ var chanPrepareUpload chan bool
 var chanDeviceType chan string
 var chanString chan string
 var latestTag string
+var managerDownloads latestrelease.ManagerDownloads
 var deviceVersion string
 var deviceType string
 var websiteProduct = ProductZeptocore
@@ -200,6 +202,10 @@ func Serve(product Product, useFiles bool, flagDontConnect bool, chanStringArg c
 		log.Debugf("latest tag: %s", latestTag)
 	}()
 
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go managerDownloads.Run(ctx)
+
 	connections = make(map[string]*websocket.Conn)
 	activeDebounce = make(map[string]chan bool)
 	log.Debugf("listening on :%d", Port)
@@ -338,6 +344,7 @@ func handle(w http.ResponseWriter, r *http.Request) (err error) {
 			}
 
 			purchase := purchaseDestinationForHost(r.Host, websiteProduct)
+			hostedProduct := productForHost(r.Host)
 			data := struct {
 				Product        Product
 				ProductName    string
@@ -355,6 +362,8 @@ func handle(w http.ResponseWriter, r *http.Request) (err error) {
 				BuyURL         string
 				BuyProductName string
 				UmamiWebsiteID string
+				Hosted         bool
+				Downloads      map[string]string
 			}{
 				Product:        websiteProduct,
 				ProductName:    websiteProduct.Name(),
@@ -368,9 +377,11 @@ func handle(w http.ResponseWriter, r *http.Request) (err error) {
 				IsZeptocore:    websiteProduct == ProductZeptocore,
 				BuyURL:         purchase.URL,
 				BuyProductName: purchase.ProductName,
-				UmamiWebsiteID: umamiWebsiteIDs[productForHost(r.Host)],
+				UmamiWebsiteID: umamiWebsiteIDs[hostedProduct],
+				Downloads:      managerDownloads.URLs(),
+				Hosted:         hostedProduct != "",
 			}
-			data.IsUpload = !(data.IsMain)
+			data.IsUpload = !data.IsMain
 
 			// Finish rendering before committing the response, so template errors
 			// can still produce a single HTTP error response.
