@@ -4,7 +4,7 @@
 
 Build **_core sample manager**, a standalone JUCE application that opens a local folder, manages its banks and samples, and continuously writes hardware-compatible files into that folder. The first implementation targets macOS, with a portable build and packaging structure for Windows and Linux.
 
-- Create an independent `sample-manager/` CMake project in this repository, using **JUCE 9.0.3**, pinned and verified by archive checksum. Use `juce_add_gui_app`; no browser, localhost server, Go executable, Python runtime, or external audio-processing tools are required to run it. [JUCE 9.0.3 release](https://github.com/juce-framework/JUCE/releases/tag/9.0.3)
+- Create an independent `sample-manager/` CMake project in this repository, using **JUCE 9.0.7**, pinned and verified by archive checksum. Use `juce_add_gui_app`; no browser, localhost server, Go executable, Python runtime, or external audio-processing tools are required to run it. [JUCE 9.0.7 release](https://github.com/juce-framework/JUCE/releases/tag/9.0.7)
 - Keep one app identity and three switchable presentations:
 
   | Presentation | Appearance and terminology |

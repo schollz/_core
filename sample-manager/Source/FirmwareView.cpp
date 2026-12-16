@@ -133,7 +133,7 @@ FirmwareView::FirmwareView(Device &d, Look &l, FirmwareHardware initial) : devic
     auto safe = juce::Component::SafePointer<FirmwareView>(this);
     confirm(juce::MessageBoxOptions().withTitle("Reset connected device")
                 .withMessage("Stop playback and reset the selected MIDI device into its USB bootloader?")
-                .withButton("Reset").withButton("Cancel"),
+                .withButton("Reset", 1).withButton(dialogCancelButton()),
             [safe, epoch](int n) {
               if (!safe || safe->confirmationEpoch != epoch)
                 return;
@@ -260,7 +260,7 @@ void FirmwareView::install() {
               .withMessage("Install " + downloadedFile.getFileName() + " for " +
                            firmwareHardwareName(downloadedEntry.hardware) + " on " + target.getFullPathName() +
                            "? Check that this is the correct device. It will restart after installation.")
-              .withButton("Install").withButton("Cancel"),
+              .withButton("Install", 1).withButton(dialogCancelButton()),
           [safe, target, epoch](int n) {
             if (!safe || safe->confirmationEpoch != epoch)
               return;

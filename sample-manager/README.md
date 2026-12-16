@@ -2,7 +2,7 @@
 
 _core sample manager opens a folder and keeps its Core hardware files up to date with autosave or the Save button. The same folder holds the editable project, immutable imported originals, bank outputs, and settings. The integrated visualizer uses the last completed output, so there is no separate export or reference-folder step.
 
-This is a standalone JUCE 9.0.3 application. It runs without a browser, server, Node, Python, SoX, globally installed JUCE, or a sibling source checkout. The existing website and browser/kiosk visualizer remain available.
+This is a standalone JUCE 9.0.7 application. It runs without a browser, server, Node, Python, SoX, globally installed JUCE, or a sibling source checkout. The existing website and browser/kiosk visualizer remain available.
 
 ## Build and run
 
@@ -15,7 +15,7 @@ ctest --test-dir sample-manager/build/macos-arm64 --output-on-failure
 open 'sample-manager/build/macos-arm64/CoreSampleManager_artefacts/Release/_core sample manager.app'
 ```
 
-Use the `macos-x86_64` preset for Intel. Both target macOS 11 or newer. Build tools are Xcode command-line tools, CMake 3.22+, and Ninja. CMake downloads the pinned JUCE archive and verifies its SHA-256; an existing `.cache/JUCE-9.0.3.tar.gz` supports offline configuration. Rubber Band, SoundTouch's tempo detector, and the local onset detector are vendored and compiled statically. See [source provenance](Vendor/PROVENANCE.md).
+Use the `macos-x86_64` preset for Intel. Both target macOS 11 or newer. Build tools are Xcode command-line tools, CMake 3.22+, and Ninja. CMake downloads the pinned JUCE archive and verifies its SHA-256; an existing `.cache/JUCE-9.0.7.tar.gz` supports offline configuration. Rubber Band, SoundTouch's tempo detector, and the local onset detector are vendored and compiled statically. See [source provenance](Vendor/PROVENANCE.md).
 
 The desktop app uses the web sample manager's purple waveform icon. Its source is [Resources/Icons/app-icon.png](Resources/Icons/app-icon.png), copied from `core/src/server/static/icon-512.png`. During CMake configuration, JUCE generates the macOS `.icns` bundled for Finder and the Dock, or the Windows `.ico` embedded in the executable for Explorer, the taskbar, and window icons. Replace the source PNG and reconfigure/rebuild to update both platforms; no separate icon conversion tools are needed.
 

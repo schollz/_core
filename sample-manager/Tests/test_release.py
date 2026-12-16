@@ -14,6 +14,7 @@ RELEASE_TOOLS = Path(__file__).resolve().parents[1] / 'Release'
 sys.path.insert(0, str(RELEASE_TOOLS))
 import native_release
 import release_common as common
+from package import juce_metadata
 
 spec = importlib.util.spec_from_file_location('release_windows', RELEASE_TOOLS / 'release-windows.py')
 windows = importlib.util.module_from_spec(spec)
@@ -76,6 +77,27 @@ class FixtureRunner(common.Runner):
         self.remote_script = script
         subprocess.run(['bash', '-n'], input=script, text=True, check=True)
         return ''
+
+
+class JuceMetadataTests(unittest.TestCase):
+    def test_manifest_uses_build_cache_even_when_tooling_has_a_different_pin(self):
+        digest = 'a' * 64
+        cache = f'CORE_JUCE_VERSION:INTERNAL=9.1.2\nCORE_JUCE_SHA256:INTERNAL={digest}\n'
+        self.assertEqual(juce_metadata(RELEASE_TOOLS.parent, cache),
+                         {'juce': '9.1.2', 'juceArchiveSHA256': digest})
+        with self.assertRaises(RuntimeError):
+            juce_metadata(RELEASE_TOOLS.parent, 'CORE_JUCE_VERSION:INTERNAL=9.1.2\n')
+
+    def test_older_tag_without_cached_metadata_uses_its_own_archive(self):
+        digest = 'b' * 64
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory)
+            (source / 'CMakeLists.txt').write_text(
+                'set(juce_archive https://github.com/juce-framework/JUCE/archive/refs/tags/9.0.1.tar.gz)\n'
+                'FetchContent_Declare(JUCE URL "${juce_archive}"\n'
+                f'    URL_HASH SHA256={digest})\n')
+            self.assertEqual(juce_metadata(source, ''),
+                             {'juce': '9.0.1', 'juceArchiveSHA256': digest})
 
 
 class ReleaseTests(unittest.TestCase):

@@ -1,6 +1,9 @@
 #pragma once
 #include "Common.h"
 namespace core {
+inline juce::MessageBoxButtonOptions dialogCancelButton() {
+  return juce::MessageBoxButtonOptions("Cancel", 0).withRole(juce::MessageBoxButtonRole::cancel);
+}
 struct Theme {
   String name, effectHeading;
   juce::Colour background, header, sidebar, accent, wave, bankRail;
